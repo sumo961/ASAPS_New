@@ -508,6 +508,55 @@ describe('projectZipManager', () => {
       expect(params.choices[0].image).toBe(created.id);
     });
 
+    it('repoints a beat\'s background picture and sounds too when an asset gets a fresh id', async () => {
+      // Found in a student project (2026-11-28): opened as a copy of a project
+      // already in the library, every asset got a new id, and the beats'
+      // background pictures (parameters.backgroundAssetId) and sounds
+      // (sound.file, parameters.backgroundSound) kept the old one: the
+      // pictures were in the project under ids no beat used.
+      const zip = new JSZip();
+      zip.file('project.json', JSON.stringify({
+        metadata: { exportVersion: '1.1.0', projectId: 'v18', projectName: 'V18' },
+        project: {
+          id: 'v18', name: 'V18', settings: {},
+          story: {
+            beats: [
+              { id: 'b1', type: 'infoText', sound: { file: 'asset_snd' }, parameters: { text: 'x', backgroundAssetId: 'asset_bg', backgroundSound: 'asset_snd' } },
+              { id: 'b2', type: 'infoText', parameters: { text: 'asset_bg is only a word here, inside a sentence', somethingNew: { nested: ['asset_bg'] } } },
+            ],
+            characters: [],
+          },
+        },
+      }));
+      zip.file('backgrounds/asset_bg_quay.jpg', new Blob(['jpg']));
+      zip.file('backgrounds/asset_bg.json', JSON.stringify({ id: 'asset_bg', filename: 'quay.jpg', type: 'image', mimeType: 'image/jpeg', size: 3 }));
+      zip.file('sounds/asset_snd_sea.mp3', new Blob(['mp3']));
+      zip.file('sounds/asset_snd.json', JSON.stringify({ id: 'asset_snd', filename: 'sea.mp3', type: 'audio', mimeType: 'audio/mpeg', size: 3 }));
+      const zipFile = new File([await zip.generateAsync({ type: 'blob' })], 'v18.asaps');
+
+      mockStorage.projectExists.mockResolvedValue(false);
+      mockStorage.createProject.mockResolvedValue({ success: true });
+      mockStorage.createAsset.mockResolvedValue({ success: true });
+      mockStorage.getAsset
+        .mockResolvedValueOnce({ success: true, data: { id: 'x', projectId: 'v17' } })
+        .mockResolvedValueOnce({ success: true, data: { id: 'y', projectId: 'v17' } });
+
+      const result = await importProjectFromZip(zipFile, { generateNewId: false });
+
+      expect(result.success).toBe(true);
+      const newId = (old: string) => mockStorage.createAsset.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.filename === (old === 'asset_bg' ? 'quay.jpg' : 'sea.mp3')).id;
+      expect(newId('asset_bg')).not.toBe('asset_bg');
+      const story = mockStorage.createProject.mock.calls[0][0].story;
+      const params = (b: any) => b.parameters ?? b.getParameters?.() ?? {};
+      expect(params(story.beats[0]).backgroundAssetId).toBe(newId('asset_bg'));
+      expect(params(story.beats[0]).backgroundSound).toBe(newId('asset_snd'));
+      expect(story.beats[0].sound.file).toBe(newId('asset_snd'));
+      // a field nobody listed, wherever it sits
+      expect(params(story.beats[1]).somethingNew.nested[0]).toBe(newId('asset_bg'));
+      // text that merely contains the id is left alone
+      expect(params(story.beats[1]).text).toBe('asset_bg is only a word here, inside a sentence');
+    });
+
     it('should fail if project.json is missing', async () => {
       const zip = new JSZip();
       const zipBlob = await zip.generateAsync({ type: 'blob' });

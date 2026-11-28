@@ -590,6 +590,20 @@ export async function importProjectFromZip(
       if (globalSettings) {
         globalSettings = updateGlobalSettingsAssetReferences(globalSettings, assetIdMap);
       }
+      // The field lists above miss fields (a beat's background picture in
+      // parameters.backgroundAssetId, its sound in sound.file and
+      // parameters.backgroundSound, and whatever is added next). A student
+      // project lost 23 pictures that way: each import of the next version
+      // beside the last one gave every asset a new id, and those beats kept
+      // the old one: the pictures were in the project, the beats showed
+      // none (2026-11-28). So: every value that IS a changed id, wherever
+      // it sits.
+      const changed = new Map([...assetIdMap].filter(([from, to]) => from !== to));
+      if (changed.size > 0) {
+        story = remapIdsEverywhere(story, changed);
+        settings = remapIdsEverywhere(settings, changed);
+        if (globalSettings) globalSettings = remapIdsEverywhere(globalSettings, changed);
+      }
     }
 
     console.log('[importProjectFromZip] Settings loaded:', {
@@ -761,6 +775,19 @@ export async function readProjectCopy(file: File | Blob): Promise<ProjectCopy> {
  * list of updateAssetReferences misses some (parameters.backgroundAssetId),
  * and asset ids are unique strings nothing else uses.
  */
+/** Every string value that IS a mapped id is replaced, wherever it sits (text that only contains one is left alone). */
+function remapIdsEverywhere<T>(value: T, idMap: Map<string, string>): T {
+  const remap = (v: any): any => {
+    if (typeof v === 'string') return idMap.get(v) ?? v;
+    if (Array.isArray(v)) return v.map(remap);
+    if (v && typeof v === 'object' && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null)) {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, remap(x)]));
+    }
+    return v;
+  };
+  return remap(value);
+}
+
 export function remapProjectCopyAssets(copy: ProjectCopy, assetIdMap: Map<string, string>): ProjectCopy {
   if (assetIdMap.size === 0) return copy;
   const remap = (value: any): any => {

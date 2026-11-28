@@ -1,5 +1,21 @@
 # ASAPS Modern - Progress Log
 
+## Unreleased (since v0.9.166, 2026-11-28)
+
+### Overview
+A project file opened beside an earlier copy of the same project no longer leaves beats without their background pictures and sounds.
+
+### Fixed: opening a newer copy of a project left beats pointing at pictures by their old ids (found in a student project, 2026-11-28)
+Since v0.9.118 (2026-10-16), a project file whose pictures and sounds have ids that already belong to another project in the library (a later version of the same project, opened beside the earlier one) gives each of them a new id on import and repoints the story. The repointing went by a hand-kept list of fields, and the list had no entry for a beat's background picture (`parameters.backgroundAssetId`), its sound (`sound.file`, `parameters.backgroundSound`) or anything added since. Those beats kept the old id: the pictures were in the project, and the beats showed none.
+- **How it was found:** Group 6's submission (BirkaV18, exported with v0.9.145) names 24 old-style ids that are not in the file. For 23 of them the file holds a record created in the very same second under a new id (same picture, renamed): 114 background references on about 100 beats, plus the opening music on 8.
+- **The fix:** after the field lists, the import replaces every value that is a renamed id, wherever it sits (text that only contains an id is left alone). `remapProjectCopyAssets` (Update from a copy, v0.9.146) already worked that way and named the gap in its comment; the import itself had not been changed.
+- **Not done:** nothing repairs projects already affected. The Story Warning "Sound or picture missing" names such beats, and the Asset Manager's swap puts a picture back on all of them at once.
+
+**Files modified:**
+- `packages/builder/src/utils/projectZipManager.ts`, `packages/builder/src/utils/__tests__/projectZipManager.test.ts` (1 test: fails before, passes after)
+
+---
+
 ## 2026-11-28: The easy aim release: a drawn link lands on a beat without exact aim, an exact Connections count (v0.9.166)
 
 ### Overview
