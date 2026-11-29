@@ -611,8 +611,9 @@ When you select a beat, the Inspector shows everything about it:
 - **Name & Type** - What this beat is called and what kind it is
 - **Speaker** - For beats with dialog or narration, the [Character combobox](#character-combobox) lets you pick a defined Character, type a free-text name, or leave it blank for the narrator
 - **Content** - The beat's main content (text, choices, etc.)
+- **Background Sound** - A sound that starts with the beat
 - **Connections** - Where the experience can go next
-- **Advanced Settings** - Sounds, conditions, special behaviors
+- **Show Advanced Options** - At the bottom of the panel: effects, pacing, auto-advance and other settings you won't need every day
 
 The Inspector changes based on what you've selected. Select a Dialog Tree and you'll see choice options. Select a Video Beat and you'll see playback settings.
 
@@ -3980,7 +3981,7 @@ When you host an HTML export online (rather than just double-clicking a single-f
 
 ### Supported Formats
 
-- **ASAPS Project (.zip)** - Full project restore
+- **ASAPS Project (.asaps)** - Full project restore, with its pictures and sounds. A project saved as `.zip` or `.asaps.zip` (as older versions and some browsers name it) opens the same way
 - **ASAPS Template (.asapst)** - Always instantiates a *fresh copy* as a new project — the template file itself is never opened or modified. Double-clicking a `.asapst` in the desktop app does the same. See [Templates](#templates).
 - **ASML 1.0 (.asml, XML)** - Story structure from the original ASAPS (may need asset re-linking)
 - **Twine/Twee** - Import from Twine (SugarCube format)

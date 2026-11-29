@@ -1,5 +1,17 @@
 # ASAPS Modern - Progress Log
 
+## Unreleased (since v0.9.167, 2026-11-29)
+
+### Overview
+Two older slips in the User Guide, found by the v0.9.167 audit.
+
+### User Guide: two corrections (author's request, 2026-11-29)
+- **The Properties panel overview** said "Advanced Settings - Sounds, conditions, special behaviors". The sound is not an advanced setting: Background Sound is in the panel's main part. The list now names Background Sound, and names the advanced part as the app does (**Show Advanced Options**: effects, pacing, auto-advance).
+- **Importing Projects ▸ Supported Formats** listed "ASAPS Project (.zip)". The project file is `.asaps`; `.zip` and `.asaps.zip` open the same way.
+- Both describe the app as released; nothing waits for a release.
+
+---
+
 ## 2026-11-29: The kept pictures release: pictures and sounds that survive opening a copy, a library that lists them, "Missing sound" (v0.9.167)
 
 ### Overview
