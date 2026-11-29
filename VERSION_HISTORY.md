@@ -5,13 +5,15 @@ for detailed release notes (including file-level changes and the *why* behind
 decisions) see [`Progress.md`](Progress.md). For the latest published build,
 visit the [GitHub Releases page](https://github.com/sumo961/ASAPS_New/releases).
 
-Current release: **v0.9.166**. This is a **beta**: core functionality works,
+Current release: **v0.9.167**. This is a **beta**: core functionality works,
 and new releases arrive often. The release summaries below cover v0.9.88
 onward, newest first. Below them are an archived feature table and deep-dives
 for the releases up to v0.9.89. Detailed notes for every release are in
 [`Progress.md`](Progress.md).
 
 ## Release Summaries
+
+**v0.9.166 was the easy aim release**: it made drawing a link forgiving. You no longer have to hit a beat exactly: letting go close to a beat is enough, anything lying on top of it (the link's own line, another link's label) no longer gets in the way, and the beat the link will land on is outlined while you drag. Over empty space nothing is outlined, and that is where the menu from v0.9.165 opens (a new beat, an existing beat by name, or cancel). The Connections number above the flowchart is now exactly the number of lines drawn, and the menu stays inside a short window.
 
 **v0.9.165 was the flowchart links release**: it was about the flowchart's links. A link you draw and let go over empty space is no longer lost: a menu opens there, to make a new beat of any type on the spot, to find an existing beat by name and link to it, or to cancel. Links now show what they are: a Condition Check's branches are green "True" and red "False", a timer's "time runs out" link is red and dashed, props are green, a Dialog Tree's exits blue, hypertext links cyan. Each link is drawn once (many were drawn twice, the colour hidden under a grey line), and choices that lead to the same beat share one line that says so: "Mara (+1)". Also fixed: the header's Connections count was too low on a freshly opened story, and expanding a long Dialog Tree hid its exit.
 

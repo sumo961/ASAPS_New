@@ -1,9 +1,19 @@
 # ASAPS Modern - Progress Log
 
-## Unreleased (since v0.9.166, 2026-11-28)
+## 2026-11-29: The kept pictures release: pictures and sounds that survive opening a copy, a library that lists them, "Missing sound" (v0.9.167)
 
 ### Overview
-Two faults found while re-checking student projects: a project file opened beside an earlier copy of the same project left beats without their background pictures and sounds, and media rows left by a deleted project could hide a later project's media.
+Found by re-checking six student projects with the newer Debug checks and tracing their missing pictures and sounds. Two were ours and still in the app: a project file opened beside an earlier copy of the same project left beats' background pictures and sounds on their old ids (113 beats of one group's story), and media rows left by a deleted project could hide every picture and sound of a project opened later. Both fixed; deleting a project now clears its rows; a beat's lost sound says "Missing sound" in the Properties panel and points to the Asset Manager. (A third cause in those projects, large sounds lost before v0.9.119, was already fixed.)
+
+### Release checks (v0.9.167)
+- **A story played to its end:** The Last Ferry (from its template) in the Preview, random choices, to an ending, no console error.
+- **The import fix, in a test browser:** a student project file opened twice, the second time as a copy under a new name (which gives every picture a new id): 139 new ids, no beat left on an old one. A repaired copy of another group's file opened with 111 of its 114 background pictures found (the 3 others are not in the file).
+- **The library fix, on the author's own library:** a re-opened project that listed none of its 36 pictures and sounds lists all 36 after the app reopened its library; the rows of the deleted test project that had hidden them are gone. Rows left earlier by five other deleted projects stay (harmless; only new deletes clean up).
+- **"Missing sound", in a test browser:** a beat naming a lost sound shows it, the cut-off id is gone, and the link opens the Asset Manager with the lost sound listed.
+- **Device sweep, export at another window size:** not run; the story's screens, the renderer and the exporter are untouched (builder: import, library, Properties panel).
+- **Suites:** builder 3,437, core 3,247 (78 skipped), renderer 860, player 10; lint 0 errors; type-check clean. CI green on the release commit.
+- **User Guide audit** (against the code): a Common Hiccups entry and a "Fixed in v0.9.167" note for beats that lost their pictures after opening a newer copy; the Properties panel's Background Sound field is described, with its Missing sound state; the Problems table's "Sound or picture missing" row points to it; the "Last revised against" line says v0.9.167. **Left:** no screenshot of "Missing sound" or of the Asset Manager's amber box.
+- **Not checked:** the delete cleanup in the running app (tests only); Windows and Linux.
 
 ### Fixed: opening a newer copy of a project left beats pointing at pictures by their old ids (found in a student project, 2026-11-28)
 Since v0.9.118 (2026-10-16), a project file whose pictures and sounds have ids that already belong to another project in the library (a later version of the same project, opened beside the earlier one) gives each of them a new id on import and repoints the story. The repointing went by a hand-kept list of fields, and the list had no entry for a beat's background picture (`parameters.backgroundAssetId`), its sound (`sound.file`, `parameters.backgroundSound`) or anything added since. Those beats kept the old id: the pictures were in the project, and the beats showed none.

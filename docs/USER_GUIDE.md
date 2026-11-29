@@ -2,7 +2,7 @@
 
 **Your Complete Guide to Building Interactive Narrative Systems**
 
-*Last revised against v0.9.166*
+*Last revised against v0.9.167*
 
 ---
 
@@ -216,6 +216,9 @@ Click **More info**, then **Run anyway**. See [Installing ASAPS](#installing).
 
 **A sound or video doesn't play.**
 See the [FAQ](#appendix-d-faq) entry on audio and video formats.
+
+**Beats lost their pictures or sounds after I opened a newer copy of my project.**
+That was a fault in v0.9.118 to v0.9.166, fixed in v0.9.167. The files are still in the project: see [Swapping a Sound or Picture Everywhere](#replace-asset) to put them back.
 
 **Version control (Git) is acting up.**
 Push rejected, merge conflicts, missing assets after a clone: see [Common Hiccups & How to Fix Them](#common-hiccups--how-to-fix-them) in Part 9.
@@ -639,6 +642,8 @@ Right under the **Properties** heading is the beat's type in plain words and its
 The change is **one Undo step**. The notice that confirms it (*"Hallway 3" is now Multi Choice · Undo*) also names anything the new type couldn't keep: the other choices when a choice beat becomes a text beat, the deeper part of a conversation, the Visual Editor layout when the kind of beat changes, or settings the new type doesn't have (only ones you had actually set). If you don't like what you see, Undo brings it all back.
 
 Many fields carry a short grey note underneath that says what the setting does, and some empty text fields show an example of what to type. When a setting is new to you, that note is a good first stop. (Since v0.9.158 most of these notes are written in plain words for authors, so some read differently than before.)
+
+**Background Sound.** Every beat has a **Background Sound** field: a sound or music that starts with the beat and loops until the player leaves it. **Add Background Sound** picks one, **Change** picks another, **✕** removes it. If the field says **Missing sound** (in amber), the sound is no longer in the project and players hear nothing here. **Change** picks one for this beat only; to put a sound back on every beat that used the lost one, click **open the Asset Manager** in the line underneath (see [Swapping a Sound or Picture Everywhere](#replace-asset)).
 
 **Preview as.** When the selected beat refers to a [role](#roles) — a speaker such as *@ The confidant*, or text like `${@confidant.name}` — a small **Preview as** bar appears at the top of the Inspector with one picker per role. It only changes what the Visual Editor shows while you write (and who the Preview starts with); the story itself is untouched.
 
@@ -2560,7 +2565,9 @@ If a file can't be saved with your project, an error notice tells you so. The fi
 
 Select an asset and its details show how many beats use it (*Used on: 12 beats*). To use a different sound or picture on all of them, choose it under **Replace everywhere with** and click **Use on all 12 beats** (or **Use on 1 beat**). One **Undo** puts the old one back on every beat.
 
-If the story uses a sound or picture the project no longer has (it was deleted, or lost when it was added), an amber box at the top of the Asset Manager lists it with the number of beats that use it. Add the file again (or pick another one) and choose it there: every one of those beats gets it at once. The Debug window's **Problems** list names the same files as **Sound or picture missing**.
+If the story uses a sound or picture the project no longer has (it was deleted, or lost when it was added), an amber box at the top of the Asset Manager lists it with the number of beats that use it. Add the file again (or pick another one) and choose it there: every one of those beats gets it at once. The Debug window's **Problems** list names the same files as **Sound or picture missing**, and on a beat whose own sound is lost, the Properties panel's **Background Sound** field says **Missing sound** with an **open the Asset Manager** link that brings you here.
+
+> **Fixed in v0.9.167:** in v0.9.118 to v0.9.166, opening a newer copy of a project (an `.asaps` file) beside the earlier one could leave beats without their background pictures and sounds. The files are still in the project; only the beats lost track of them. If that happened to you, choose each one again in the amber box: one choice per lost picture or sound puts it back on every beat that used it.
 
 <a id="asset-variants"></a>
 ### Image Asset Variants — Orientation and Device Class (v0.9.59)
@@ -3620,7 +3627,7 @@ These are the entries Problems can show beyond unreachable beats, dead ends, loo
 | **Restart keeps values** (note) | An end screen players reach restarts the story without resetting anything (its **Reset** is off), while the story checks values it changes, so those checks can come out differently on a replay. Told once, on the first such end screen, naming the others. | If that's your New Game+, leave it. Otherwise turn on **Reset** for those end screens ([reset options](#keep-across-restarts)). |
 | **Stand-in text left in** (warning) | Words a new beat starts with are still there for players to see: the speaker *Character* on Dialog Tree lines linked to no one, a reply that still says *Player response...*, *New Choice 2*, *New Prop 1*. | Write your own words. For a speaker, pick the character who says the line, so their picture and HUD come with it. |
 | **Meter never changes** (warning) | A counter shown on a character's HUD (eye on) that nothing in the story changes, so players watch it stay at its start value. Often the Player template's Health and Energy, or a story that changes [story-wide counters](#hud-contents) while the HUD shows the character's own. | Change it with an effect that picks this character's counter, or turn its eye off. |
-| **Sound or picture missing** (warning) | Beats use a sound or picture that is no longer among the project's assets: it was deleted, or lost when it was added. Players hear silence or see nothing there. Told once per missing file, with how many beats use it. | In the [Asset Manager](#replace-asset), choose what to use instead: every beat that used the lost file gets it at once. |
+| **Sound or picture missing** (warning) | Beats use a sound or picture that is no longer among the project's assets: it was deleted, or lost when it was added. Players hear silence or see nothing there. Told once per missing file, with how many beats use it. (In the Properties panel, a beat whose sound is the missing one shows **Missing sound** in its **Background Sound** field.) | In the [Asset Manager](#replace-asset), choose what to use instead: every beat that used the lost file gets it at once. |
 | **Sound or picture lost** (warning) | An older version saved a sound or picture on this beat (often a button's click sound) only as a temporary link, which stopped working when the app was closed. Players hear or see nothing there. The message names the element. | Select the element in the Visual Editor and pick its sound or picture again. |
 | **Role** (warning) | A [role](#roles) problem: a role that doesn't exist, a character who isn't on a role's list, a role cast in two beats without *Can be recast later*, a role used before anything chooses who plays it, or an AI partner role with nothing to go on. | Add the role, tick the character, set a default, or tick *Can be recast later*. The message says which. |
 

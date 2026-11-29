@@ -53,11 +53,11 @@ And this is a story made with it, exported as a web page. **[Play it yourself](h
 - **Desktop apps** for macOS, Windows and Linux (beta) that update themselves.
 - **Work together** with Git built in: commit, push, pull, merge two versions of a story.
 
-## 🆕 Latest release: v0.9.166, the easy aim release
+## 🆕 Latest release: v0.9.167, the kept pictures release
 
 ASAPS is in **beta**: the core works, and new releases arrive often.
 
-v0.9.166 makes drawing a link forgiving. You no longer have to hit a beat exactly: letting go close to a beat is enough, anything lying on top of it (the link's own line, another link's label) no longer gets in the way, and the beat the link will land on is outlined while you drag. Over empty space nothing is outlined, and that is where the menu from v0.9.165 opens (a new beat, an existing beat by name, or cancel). The Connections number above the flowchart is now exactly the number of lines drawn, and the menu stays inside a short window.
+v0.9.167 fixes how pictures and sounds survive when projects are passed around as files. Opening a newer copy of a project beside an earlier one no longer leaves beats without their background pictures and sounds: since v0.9.118 the pictures came in under new names while those beats kept the old ones. A project could also open with none of its pictures and sounds listed when a project deleted earlier had used the same ones; that is fixed, and deleting a project now clears its list entries. And a beat whose sound is gone says "Missing sound" in the Properties panel, with a link to the Asset Manager, where one choice puts a sound back on every beat that used the lost one. If you were affected: your pictures are still in the project; the Asset Manager lists what is no longer linked.
 
 Earlier releases:
 - **[VERSION_HISTORY.md](VERSION_HISTORY.md)**: a summary of every release
