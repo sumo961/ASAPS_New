@@ -14,6 +14,14 @@ Since v0.9.118 (2026-10-16), a project file whose pictures and sounds have ids t
 **Files modified:**
 - `packages/builder/src/utils/projectZipManager.ts`, `packages/builder/src/utils/__tests__/projectZipManager.test.ts` (1 test: fails before, passes after)
 
+### Changed: a beat's lost sound says "Missing sound" in the Properties panel (author's go-ahead, 2026-11-29)
+The Properties panel showed a sound that is no longer in the project as the first eight characters of its id: "asset_17...". It read like a file name. One student group renamed their recording to `asset_17....wav` and added it, expecting the app to pick it up; it became a new sound no beat used, and 487 beats stayed silent.
+- The field now says **Missing sound** (amber; the full id is in its tooltip), with a line under it: the sound is no longer in the project and players hear nothing here; **Change** picks one for this beat; a link opens the Asset Manager, whose "no longer in the project" panel puts one sound back on every beat that used the lost one (that panel exists since v0.9.157 and is unchanged).
+- The Properties panel had an `onOpenAssetManager` prop that nothing passed; the app passes it now.
+- Checked in a test browser: a beat naming a lost sound shows "Missing sound" and the line, "asset_17..." is gone, and the link opens the Asset Manager with the lost sound listed.
+
+**Files modified:** `packages/builder/src/components/Inspector.tsx`, `packages/builder/src/App.tsx`
+
 ### Fixed: media rows left by a deleted project hid a later project's pictures and sounds (author report, 2026-11-29)
 A re-opened student project (Gang Life) showed none of its 36 pictures and sounds. They were stored; the app did not list them. It lists a project's media by one row per asset id (`asset-metadata`), and a stored asset only got its row when no row with that id existed. Rows of a project that had since been deleted were still there under the same ids, so the new project got none.
 - **Where the leftover came from here:** a test project (`qa-folder-test`) made from this group's folder during an earlier QA session in the author's dev app and deleted without its rows. Mine to have cleaned up.

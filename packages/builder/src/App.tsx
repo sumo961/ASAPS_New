@@ -7606,6 +7606,7 @@ function App() {
               onImportDialogTree={handleImportDialogTree}
               assets={assets}
               onAssetSelect={handleAssetSelect}
+              onOpenAssetManager={handleOpenAssetManager}
               onAssetAdd={handleAssetAdd}
               onAssetRemove={handleAssetRemove}
               onAssetUpdate={handleAssetUpdate}

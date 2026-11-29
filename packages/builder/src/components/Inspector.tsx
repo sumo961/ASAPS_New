@@ -2011,10 +2011,27 @@ export const Inspector: React.FC<InspectorProps> = ({
                   </label>
                   {localBeat.parameters?.backgroundSound ? (
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm truncate">
-                        {assets?.find(a => a.id === localBeat.parameters?.backgroundSound)?.name ||
-                         localBeat.parameters.backgroundSound.substring(0, 8) + '...'}
-                      </div>
+                      {/* A sound that is no longer in the project is said to
+                          be missing. It used to show as the start of its id
+                          ("asset_17..."), which read like a file name: a
+                          student group renamed their recording to that and
+                          added it, and nothing happened (2026-11-29). */}
+                      {(() => {
+                        const sound = assets?.find(a => a.id === localBeat.parameters?.backgroundSound);
+                        return sound ? (
+                          <div className="flex-1 px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm truncate">
+                            {sound.name}
+                          </div>
+                        ) : (
+                          <div
+                            className="flex-1 px-3 py-2 bg-amber-50 border border-amber-300 rounded-lg text-sm text-amber-900 truncate"
+                            data-testid="background-sound-missing"
+                            title={`This sound is no longer in the project (${localBeat.parameters.backgroundSound}). Players hear nothing here.`}
+                          >
+                            Missing sound
+                          </div>
+                        );
+                      })()}
                       <button
                         onClick={() => handleAssetSelection('sound', (asset) => {
                           handleParameterChange('backgroundSound', asset.id);
@@ -2041,6 +2058,20 @@ export const Inspector: React.FC<InspectorProps> = ({
                     >
                       Add Background Sound
                     </button>
+                  )}
+                  {localBeat.parameters?.backgroundSound && !assets?.some(a => a.id === localBeat.parameters?.backgroundSound) && (
+                    <p className="mt-1 text-xs text-amber-800">
+                      This sound is no longer in the project, so players hear nothing here. <strong>Change</strong> picks one for this beat.
+                      {onOpenAssetManager && (
+                        <>
+                          {' '}To put a sound back on every beat that used the lost one,{' '}
+                          <button type="button" onClick={onOpenAssetManager} className="underline hover:text-amber-950">
+                            open the Asset Manager
+                          </button>
+                          .
+                        </>
+                      )}
+                    </p>
                   )}
                   {/* v0.9.48 / S4+ — directional positioning for the background
                       sound. Stored at parameters.backgroundSoundSpatial; the
