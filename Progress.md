@@ -3,7 +3,7 @@
 ## Unreleased (since v0.9.166, 2026-11-28)
 
 ### Overview
-A project file opened beside an earlier copy of the same project no longer leaves beats without their background pictures and sounds.
+Two faults found while re-checking student projects: a project file opened beside an earlier copy of the same project left beats without their background pictures and sounds, and media rows left by a deleted project could hide a later project's media.
 
 ### Fixed: opening a newer copy of a project left beats pointing at pictures by their old ids (found in a student project, 2026-11-28)
 Since v0.9.118 (2026-10-16), a project file whose pictures and sounds have ids that already belong to another project in the library (a later version of the same project, opened beside the earlier one) gives each of them a new id on import and repoints the story. The repointing went by a hand-kept list of fields, and the list had no entry for a beat's background picture (`parameters.backgroundAssetId`), its sound (`sound.file`, `parameters.backgroundSound`) or anything added since. Those beats kept the old id: the pictures were in the project, and the beats showed none.
@@ -13,6 +13,17 @@ Since v0.9.118 (2026-10-16), a project file whose pictures and sounds have ids t
 
 **Files modified:**
 - `packages/builder/src/utils/projectZipManager.ts`, `packages/builder/src/utils/__tests__/projectZipManager.test.ts` (1 test: fails before, passes after)
+
+### Fixed: media rows left by a deleted project hid a later project's pictures and sounds (author report, 2026-11-29)
+A re-opened student project (Gang Life) showed none of its 36 pictures and sounds. They were stored; the app did not list them. It lists a project's media by one row per asset id (`asset-metadata`), and a stored asset only got its row when no row with that id existed. Rows of a project that had since been deleted were still there under the same ids, so the new project got none.
+- **Where the leftover came from here:** a test project (`qa-folder-test`) made from this group's folder during an earlier QA session in the author's dev app and deleted without its rows. Mine to have cleaned up.
+- **Why rows were left at all:** deleting a project removed its stored assets, not the rows. Every deleted project left its rows behind (six such owners in this library).
+- **The fix:** when the library opens, a stored asset whose row belongs to a project that no longer exists gets its own row back (a row of a project that still exists is left alone); deleting a project removes its rows too (not files in a project folder or the cache).
+- **For a library already affected:** restart the app once; the rows are put right when it opens.
+
+**Files modified:**
+- `packages/builder/src/storage/schema.ts`, `packages/builder/src/storage/StorageManager.ts`
+- `packages/builder/src/storage/__tests__/assetRowsOfDeletedProjects.test.ts` (new, 5 tests)
 
 ---
 

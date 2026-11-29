@@ -195,7 +195,7 @@ export class StorageManager {
   async deleteProject(projectId: string): Promise<StorageResult<void>> {
     try {
       const db = await this.getDb();
-      const tx = db.transaction(['projects', 'assets', 'history', 'drafts'], 'readwrite');
+      const tx = db.transaction(['projects', 'assets', 'asset-metadata', 'history', 'drafts'], 'readwrite');
 
       // Delete project
       await tx.objectStore('projects').delete(projectId);
@@ -205,6 +205,15 @@ export class StorageManager {
       const assetKeys = await assetIndex.getAllKeys(projectId);
       for (const key of assetKeys) {
         await tx.objectStore('assets').delete(key);
+      }
+
+      // ...and the rows the app lists them by. Left behind, they named a
+      // project that no longer exists and hid the assets of a project opened
+      // later with the same ids (2026-11-29). Only the rows: a file in a
+      // project folder or the cache is not this store's to delete.
+      const rowIndex = tx.objectStore('asset-metadata').index('by-project');
+      for (const key of await rowIndex.getAllKeys(projectId)) {
+        await tx.objectStore('asset-metadata').delete(key);
       }
 
       // Delete command history

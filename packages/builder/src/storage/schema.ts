@@ -283,9 +283,20 @@ async function migrateV1AssetsToV2(db: IDBPDatabase<AsapsDBSchema>): Promise<voi
     // Check if there are assets without metadata entries
     const assets = await db.getAll('assets');
     const existingMetadata = await db.getAll('asset-metadata');
-    const existingMetadataIds = new Set(existingMetadata.map(m => m.id));
-
-    const assetsNeedingMigration = assets.filter(a => !existingMetadataIds.has(a.id));
+    const rowById = new Map(existingMetadata.map(m => [m.id, m]));
+    // ...or whose entry is a leftover of a project that no longer exists.
+    // The app lists a project's pictures and sounds by these entries, one per
+    // asset id: a leftover under another project's name hid every asset of a
+    // project opened later with the same ids — all 36 of a student project,
+    // behind the entries of a deleted test project (2026-11-29). The stored
+    // asset says whose it is; an entry of a project that still exists is left
+    // alone (the import gives such assets new ids).
+    const projectIds = new Set(await db.getAllKeys('projects'));
+    const assetsNeedingMigration = assets.filter(a => {
+      const row = rowById.get(a.id);
+      if (!row) return true;
+      return row.projectId !== a.projectId && !projectIds.has(row.projectId);
+    });
 
     if (assetsNeedingMigration.length === 0) {
       return; // Nothing to migrate
