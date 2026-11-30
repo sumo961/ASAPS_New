@@ -3,12 +3,18 @@
 ## Unreleased (since v0.9.167, 2026-11-29)
 
 ### Overview
-Two older slips in the User Guide, found by the v0.9.167 audit.
+Two older slips in the User Guide, found by the v0.9.167 audit, and the two pictures that release left open.
 
 ### User Guide: two corrections (author's request, 2026-11-29)
 - **The Properties panel overview** said "Advanced Settings - Sounds, conditions, special behaviors". The sound is not an advanced setting: Background Sound is in the panel's main part. The list now names Background Sound, and names the advanced part as the app does (**Show Advanced Options**: effects, pacing, auto-advance).
 - **Importing Projects ▸ Supported Formats** listed "ASAPS Project (.zip)". The project file is `.asaps`; `.zip` and `.asaps.zip` open the same way.
 - Both describe the app as released; nothing waits for a release.
+
+### User Guide: the two pictures left open at v0.9.167 (author's request, 2026-11-30)
+- `115-missing-sound.png`: the Properties panel's **Background Sound** field saying **Missing sound**, with its line and the link to the Asset Manager (under Background Sound).
+- `116-asset-manager-lost-sound.png`: the Asset Manager's amber box, one lost sound on 4 beats, another sound chosen and **Use on all 4 beats** ready (under Swapping a Sound or Picture Everywhere).
+- Taken at 1520×920 in a test browser on a throwaway copy of The Last Ferry: a sound put on four beats, then deleted in the Asset Manager.
+- **Seen while taking them:** deleting a sound whose details are open leaves the details pane showing the deleted sound until it is closed. Not changed.
 
 ---
 

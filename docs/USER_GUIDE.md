@@ -646,6 +646,9 @@ Many fields carry a short grey note underneath that says what the setting does, 
 
 **Background Sound.** Every beat has a **Background Sound** field: a sound or music that starts with the beat and loops until the player leaves it. **Add Background Sound** picks one, **Change** picks another, **✕** removes it. If the field says **Missing sound** (in amber), the sound is no longer in the project and players hear nothing here. **Change** picks one for this beat only; to put a sound back on every beat that used the lost one, click **open the Asset Manager** in the line underneath (see [Swapping a Sound or Picture Everywhere](#replace-asset)).
 
+![The Properties panel of an Info Text beat called Boarding. Its Background Sound field reads Missing sound in amber, with a Change button and a red ✕ beside it. The line underneath says the sound is no longer in the project and players hear nothing here, and ends in an open the Asset Manager link.](images/115-missing-sound.png)
+*A beat whose sound is gone: the field says Missing sound, and the line underneath links to the Asset Manager.*
+
 **Preview as.** When the selected beat refers to a [role](#roles) — a speaker such as *@ The confidant*, or text like `${@confidant.name}` — a small **Preview as** bar appears at the top of the Inspector with one picker per role. It only changes what the Visual Editor shows while you write (and who the Preview starts with); the story itself is untouched.
 
 <a id="beat-picker"></a>
@@ -2567,6 +2570,9 @@ If a file can't be saved with your project, an error notice tells you so. The fi
 Select an asset and its details show how many beats use it (*Used on: 12 beats*). To use a different sound or picture on all of them, choose it under **Replace everywhere with** and click **Use on all 12 beats** (or **Use on 1 beat**). One **Undo** puts the old one back on every beat.
 
 If the story uses a sound or picture the project no longer has (it was deleted, or lost when it was added), an amber box at the top of the Asset Manager lists it with the number of beats that use it. Add the file again (or pick another one) and choose it there: every one of those beats gets it at once. The Debug window's **Problems** list names the same files as **Sound or picture missing**, and on a beat whose own sound is lost, the Properties panel's **Background Sound** field says **Missing sound** with an **open the Asset Manager** link that brings you here.
+
+![The Asset Manager with an amber box above the assets: A sound or picture the story uses is no longer in the project. One row reads Sound on 4 beats, with ferry-engine.wav chosen in the list beside it and a blue Use on all 4 beats button.](images/116-asset-manager-lost-sound.png)
+*The amber box lists each lost sound or picture. Choose what to use instead, and every beat that used the lost one gets it.*
 
 > **Fixed in v0.9.167:** in v0.9.118 to v0.9.166, opening a newer copy of a project (an `.asaps` file) beside the earlier one could leave beats without their background pictures and sounds. The files are still in the project; only the beats lost track of them. If that happened to you, choose each one again in the amber box: one choice per lost picture or sound puts it back on every beat that used it.
 
