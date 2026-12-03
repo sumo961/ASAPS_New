@@ -53,11 +53,11 @@ And this is a story made with it, exported as a web page. **[Play it yourself](h
 - **Desktop apps** for macOS, Windows and Linux (beta) that update themselves.
 - **Work together** with Git built in: commit, push, pull, merge two versions of a story.
 
-## 🆕 Latest release: v0.9.167, the kept pictures release
+## 🆕 Latest release: v0.9.168, the natural conversation release
 
 ASAPS is in **beta**: the core works, and new releases arrive often.
 
-v0.9.167 fixes how pictures and sounds survive when projects are passed around as files. Opening a newer copy of a project beside an earlier one no longer leaves beats without their background pictures and sounds: since v0.9.118 the pictures came in under new names while those beats kept the old ones. A project could also open with none of its pictures and sounds listed when a project deleted earlier had used the same ones; that is fixed, and deleting a project now clears its list entries. And a beat whose sound is gone says "Missing sound" in the Properties panel, with a link to the Asset Manager, where one choice puts a sound back on every beat that used the lost one. If you were affected: your pictures are still in the project; the Asset Manager lists what is no longer linked.
+v0.9.168 makes AI conversations sound like talk and end when they should. The character's replies are now short by default, one to three sentences and one question at a time, where an AI left to itself often answered in several paragraphs. A new **Reply Length** setting on AI Conversation and AI Dialog Tree lets you choose Short, Medium or No limit; conversations you made earlier use Short too. A conversation whose directions build on each other through variables ("the order is complete", then "the order is confirmed") could keep going without ever reaching its exit; that is fixed. A direction's variable guard can now be turned around with **Is NOT**, for a direction that should apply only until something has happened. And a direction that ends the conversation waits for the player's next message when it has only just been unlocked, so the character gets to ask "did I get that right?" before the story moves on.
 
 Earlier releases:
 - **[VERSION_HISTORY.md](VERSION_HISTORY.md)**: a summary of every release

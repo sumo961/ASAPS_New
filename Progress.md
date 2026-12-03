@@ -1,9 +1,9 @@
 # ASAPS Modern - Progress Log
 
-## Unreleased (since v0.9.167, 2026-11-29)
+## 2026-12-03: The natural conversation release: AI conversations that reach their exit, short replies, "Is NOT" guards (v0.9.168)
 
 ### Overview
-Two older slips in the User Guide, found by the v0.9.167 audit, and the two pictures that release left open. One fix to AI Conversation: a chain of directions that each require a variable could stop advancing, so the conversation never reached its exit. And one addition: a direction's variable guard can be inverted ("Is NOT").
+AI conversations play more naturally and more reliably. A chain of directions that each require a variable no longer stalls before its exit (reported on Sonnet 5.5). The NPC's replies are short by default, one to three sentences, through a new Reply Length setting on AI Conversation and AI Dialog Tree. A direction's variable guard can be inverted ("Is NOT"), and a direction that ends the conversation waits one player message when it was only just unlocked, so the NPC gets to ask before the conversation ends. Also two older slips in the User Guide, found by the v0.9.167 audit, and the two pictures that release left open.
 
 ### User Guide: two corrections (author's request, 2026-11-29)
 - **The Properties panel overview** said "Advanced Settings - Sounds, conditions, special behaviors". The sound is not an advanced setting: Background Sound is in the panel's main part. The list now names Background Sound, and names the advanced part as the app does (**Show Advanced Options**: effects, pacing, auto-advance).
