@@ -6,7 +6,7 @@ import { PlayerContextBuilder } from '../utils/PlayerContextBuilder';
 import { waitForTTS, waitForReadingTime } from '../utils/ttsWait';
 import { uiString } from '../i18n/uiStrings';
 import { buildDossierForRef, resolveCharacterDisplayName, sceneNotesFor } from '../utils/dossier';
-import { npcIdentityBlock } from '../utils/ConversationPromptBuilder';
+import { npcIdentityBlock, normalizeReplyLength, dialogTreeLineLength, type ReplyLength } from '../utils/ConversationPromptBuilder';
 import type { DialogNode, DialogChoice } from '../generated/beat-types';
 import {
   type DialogTreeLayoutTemplate,
@@ -68,6 +68,9 @@ export interface AIDialogTreeBeatParams {
   /** System instructions for the AI (optional) */
   systemInstructions?: string;
 
+  /** How long each NPC line should be (default 'short') */
+  replyLength?: ReplyLength;
+
   /** Delay before showing choices */
   choiceDelay?: number;
 }
@@ -109,6 +112,8 @@ export class AIDialogTreeBeat extends Beat {
   public showAvatars: boolean;
   public exitTargets: AIDialogExitTarget[];
   public systemInstructions?: string;
+  /** How long each NPC line should be. A beat saved without it gets 'short'. */
+  public replyLength: ReplyLength;
   public choiceDelay?: number;
 
   private generatedTree: DialogNode | null = null;
@@ -158,6 +163,7 @@ export class AIDialogTreeBeat extends Beat {
     this.showAvatars = params.showAvatars ?? config.showAvatars ?? true;
     this.exitTargets = params.exitTargets || config.exitTargets || [];
     this.systemInstructions = params.systemInstructions || config.systemInstructions;
+    this.replyLength = normalizeReplyLength(params.replyLength ?? (config as any).replyLength);
     this.choiceDelay = params.choiceDelay || config.choiceDelay;
   }
 
@@ -177,6 +183,7 @@ export class AIDialogTreeBeat extends Beat {
       showAvatars: this.showAvatars,
       exitTargets: this.exitTargets,
       systemInstructions: this.systemInstructions,
+      replyLength: this.replyLength,
       choiceDelay: this.choiceDelay,
     };
   }
@@ -211,6 +218,7 @@ export class AIDialogTreeBeat extends Beat {
       this.clearConnections();
     }
     if (params.systemInstructions !== undefined) this.systemInstructions = params.systemInstructions;
+    if (params.replyLength !== undefined) this.replyLength = normalizeReplyLength(params.replyLength);
     if (params.choiceDelay !== undefined) this.choiceDelay = params.choiceDelay;
   }
 
@@ -508,7 +516,7 @@ ${this.systemInstructions ? `ADDITIONAL INSTRUCTIONS: ${this.systemInstructions}
 REQUIREMENTS:
 1. Build a genuinely MULTI-LEVEL branching tree that runs the FULL ${this.maxTurns} conversation turns deep. Turn 1 is the root node; EACH of its choices must lead into a nested "dialogNode" (the NPC's turn-2 reply); EACH turn-2 choice must lead into a further nested "dialogNode" (turn 3); continue nesting until turn ${this.maxTurns}. A flat, single-level tree is WRONG.
 2. The NPC should respond based on the player's known state (name, choices, inventory)
-3. EVERY dialog node MUST offer 2-3 player choices that are genuinely different in attitude or content. A node with a single choice is WRONG — one option is not a choice. Do NOT sacrifice branching to reach the required depth: use 2 choices per node (3 at the root if it helps) and keep each NPC text to 2-4 sentences, so the full-depth tree with branching fits the response. A 2-per-node tree ${this.maxTurns} turns deep is the expected size${this.maxChoicesPerTurn ? `\n3b. BRANCHING CAP: after the opening turn, offer AT MOST ${this.maxChoicesPerTurn} choice${this.maxChoicesPerTurn === 1 ? '' : 's'} per node. The root may offer up to ${Math.max(this.maxChoicesPerTurn, 2)}. This cap is deliberate — the author traded breadth for pace — so meeting it is part of a correct answer.` : ''}
+3. EVERY dialog node MUST offer 2-3 player choices that are genuinely different in attitude or content. A node with a single choice is WRONG — one option is not a choice. Do NOT sacrifice branching to reach the required depth: use 2 choices per node (3 at the root if it helps)${dialogTreeLineLength(this.replyLength) ? ` and keep each NPC text to ${dialogTreeLineLength(this.replyLength)}` : ' and keep the NPC texts compact'}, so the full-depth tree with branching fits the response. A 2-per-node tree ${this.maxTurns} turns deep is the expected size${this.maxChoicesPerTurn ? `\n3b. BRANCHING CAP: after the opening turn, offer AT MOST ${this.maxChoicesPerTurn} choice${this.maxChoicesPerTurn === 1 ? '' : 's'} per node. The root may offer up to ${Math.max(this.maxChoicesPerTurn, 2)}. This cap is deliberate — the author traded breadth for pace — so meeting it is part of a correct answer.` : ''}
 4. A choice either CONTINUES the conversation with a nested "dialogNode", or EXITS with a "target". Use "target" ONLY when a specific exit condition is genuinely satisfied by that choice. For a turn-limit exit (e.g. "after ${this.maxTurns} turns"), ONLY the choices at the DEEPEST turn (turn ${this.maxTurns}) may use "target" — every earlier-turn choice MUST use "dialogNode". NEVER put a "target" on a turn-1 or turn-2 choice for a turn-limit exit; that collapses the whole tree to a single level.
 5. Personalize: use the player's actual name, location, profession, and other details from the PLAYER CONTEXT above. Write them directly into the NPC's dialog text (e.g., "Welcome to Stockholm, Mirjam!" not "Welcome to your city!"). Never use placeholder syntax like {playerName}. If you don't know a value, omit it gracefully
 6. For every choice that has a "target" (exits the conversation), include an "exitReason" field — a concrete explanation of what the player said or expressed that satisfies the exit condition. Be specific, not vague.

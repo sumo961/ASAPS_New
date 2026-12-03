@@ -781,6 +781,7 @@ Fictional time condition example (CORRECT format):
   - npcName: the NPC's character id (e.g. "char_wolf") — define the NPC in "characters" with a description of who they are; the runtime sends that description to the AI every turn
   - npcPersonality: how the NPC behaves in THIS scene — mood, attitude, what they want right now (e.g. "impatient, hiding that the shop is closing"). NOT who they are: don't repeat the character's description here
   - maxTurns: Maximum conversation depth (default: 3)
+  - replyLength: "short" (default — each NPC line 1-3 short sentences) | "medium" (2-4 sentences) | "none". Leave it out for natural talk; set "medium" only for an NPC who explains or tells stories
   - exitTargets: Array of exit destinations, each with:
     - id: Target beat ID
     - description: When to route here (AI uses this to decide)
@@ -799,6 +800,7 @@ Fictional time condition example (CORRECT format):
   - npcName: the NPC's character id (e.g. "char_wolf") — define the NPC in "characters" with a description of who they are; the runtime sends that description to the AI every turn
   - npcPersonality: how the NPC behaves in THIS scene — mood, attitude, what they want right now. NOT who they are: don't repeat the character's description here (the same character can behave differently in two scenes)
   - maxTurns: Maximum conversation turns before fallback exit
+  - replyLength: "short" (default — the NPC answers in 1-3 short sentences, one question at a time, the way people talk) | "medium" (a short paragraph) | "none" (no rule; models then answer in several paragraphs). Leave it out for natural talk; set "medium" only for an NPC who explains or tells stories
   - directions: Array of steering rules that guide the AI, each with:
     - trigger: When this direction activates (topic-mention, sentiment, turn-count, variable, custom)
     - action: What happens (steer the conversation, exit to a beat, set a variable, or combinations)

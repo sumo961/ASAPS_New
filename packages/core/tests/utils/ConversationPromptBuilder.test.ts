@@ -378,3 +378,36 @@ describe('direction evaluation: the player\'s words first', () => {
     expect(quoteIsFromMessage('', 'anything')).toBe(false);
   });
 });
+
+describe('direction evaluation: guards are checked in code, not by the model', () => {
+  const guarded: ConversationDirection = {
+    id: 'exit',
+    trigger: { type: 'custom', description: 'the player has confirmed the order' },
+    action: { type: 'exit', exitTarget: 'beat_5' },
+    once: false,
+    requiresVariable: 'wings_order',
+    requiresVariableValue: 'true',
+  };
+
+  it('leaves the "requires variable" guard out of the evaluator prompt', () => {
+    // The evaluator is never told variable values; shown the guard, a careful
+    // model declines the direction and a guarded chain never reaches its exit.
+    const prompt = buildDirectionEvaluationPrompt("yes. let's order", [guarded], [], 5);
+    expect(prompt).toContain('the player has confirmed the order');
+    expect(prompt).not.toContain('wings_order');
+    expect(prompt).not.toMatch(/AND variable/);
+  });
+
+  it('still shows the guard to the NPC as part of its goals', () => {
+    const steer: ConversationDirection = {
+      ...guarded,
+      id: 'steer',
+      action: { type: 'steer', instruction: 'Read the order back' },
+    };
+    const prompt = buildConversationSystemPrompt({
+      npcName: 'Andi', scenario: 'Game night', playerContext: '',
+      directions: [steer], history: [], turnNumber: 1, maxTurns: 10,
+    });
+    expect(prompt).toContain('AND variable "wings_order" equals "true"');
+  });
+});

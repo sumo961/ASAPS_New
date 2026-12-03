@@ -1136,6 +1136,9 @@ export interface ConversationDirection {
 
   /** Expected value for the guard variable (if empty, just checks existence) */
   requiresVariableValue?: any;
+
+  /** Inverts the guard: fire only while the variable is NOT set / does NOT have the value */
+  requiresVariableNegate?: boolean;
 }
 
 /**

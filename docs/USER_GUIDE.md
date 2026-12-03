@@ -2,7 +2,7 @@
 
 **Your Complete Guide to Building Interactive Narrative Systems**
 
-*Last revised against v0.9.167*
+*Last revised against v0.9.168*
 
 ---
 
@@ -1684,6 +1684,7 @@ Instead of scripting every possible response, let AI generate a contextually app
 - **In this scene** - How the NPC behaves *here*: their mood, attitude, what they want right now (*"in a hurry, suspicious of you"*). Who they are comes from the linked character, so this field only needs the scene-specific part — and it can stay empty. For a free-text NPC (no defined character), describe the whole person here, since this field is all the AI knows about them.
 - **Exit Targets** - Named exits with descriptions telling the AI when to use each one
 - **Max Turns** - Limit conversation length
+- **Reply Length** - How long each of the NPC's lines is. **Short** (the default) keeps a line to one to three short sentences with at most one question, the way people talk. **Medium** allows two to four sentences. **No limit** leaves it to the AI, within a compact tree
 - **Max choices per turn** - Cap on how many replies the player is offered per exchange (1–4), applied after the opening turn. Leave it empty and the model chooses (usually 2–3). This one number decides how long the player waits: a tree grows *exponentially* with branching, so five turns at three choices is a 40-plus-node tree (about two minutes to generate on any model), while two choices halves it. Five turns with a cap of two is the sweet spot for a personal conversation — set **2** on any AI Dialog Tree with four or more turns.
 - **Layout** and **Show Avatars** - In the Visual Editor, under **Dialog Settings**: positioned, chat scroll or chat bubble, and character portraits beside the lines in the two chat layouts (on by default)
 - **Context Toggles** - Include variables, inventory, visited beats, choice history
@@ -1714,6 +1715,7 @@ Unlike AI Dialog Tree (which pre-generates a branching tree), AI Conversation ge
 - **In this scene** - How the NPC behaves in this conversation: mood, attitude, what they want right now. Leave identity to the linked character; for a free-text NPC, describe them here too.
 - **Opening Line** - Fixed first line (if empty, the AI generates one)
 - **Max Turns** - Conversation length before fallback exit
+- **Reply Length** - How long the NPC's replies are. People talk in short turns, and an AI left to itself often answers in several paragraphs. **Short** (the default) keeps a reply to one to three short sentences and one question at a time. **Medium** allows a short paragraph. **No limit** leaves the length to the AI. Anything you write about length in System Instructions takes priority. Conversations made before v0.9.168 use Short too, so their replies get shorter without any edit; choose No limit to get the old behaviour back
 - **Fallback Exit Target** - Where the story goes when Max Turns runs out, or when no AI is available (no provider set up, or the request fails), so the player can always leave the conversation. Directions with an **Exit** action can leave earlier. When you link onward from an AI Conversation with the Co-Designer or the Inspector's beat suggestions, ASAPS fills this field for you if it is empty; an exit you have already set is kept. Older projects sometimes carried a plain onward link on an AI Conversation that the Inspector never showed; when you open such a project, that link moves into this field, so you can see it and the story plays exactly as before
 - **Closing line when turns run out** - Optional instruction for the NPC's last line when Max Turns is reached (*"apologise that time is up and suggest meeting again next week"*), so the conversation ends gracefully instead of stopping mid-exchange
 - **Enable Voice Input** - Show a microphone button for speech-to-text input. Off by default; AI-generated stories leave it off. The microphone is only there while STT is also switched on (header **STT** menu) — see [STT in AI Conversations](#stt-in-ai-conversations)
@@ -1751,7 +1753,7 @@ Directions are the heart of AI Conversation. Each direction has a **trigger** an
 | **Multi-Action** | Combine actions (e.g., steer + set variable, or exit + set variable) |
 
 **Advanced Direction Features:**
-- **Variable Guards** - Directions can require a specific variable value before they activate (e.g., only trigger the "secret info" direction if `hasKey` is true)
+- **Variable Guards** - Directions can require a specific variable value before they activate (e.g., only trigger the "secret info" direction if `hasKey` is true). Tick **Is NOT** to turn the guard around: the direction then applies only *until* the variable is set (or has the Required Value). That suits a direction such as "the player does NOT mention wings → bring the conversation back to wings", which should stop once wings have come up. When one direction sets a variable and another requires it, a steering direction unlocked this way can act on the same player message, but a direction that **exits** waits for the player's next message. A chain such as "order complete, then confirmed" therefore always gives the NPC a turn to ask before the conversation ends
 - **Once-Only** - Mark a direction to fire at most once per conversation
 - **Negate Triggers** - Invert a trigger (fires when the condition is NOT met)
 - **AI Value Extraction** - Instead of setting a static variable value, provide an extraction prompt and let the AI determine the value from the conversation context

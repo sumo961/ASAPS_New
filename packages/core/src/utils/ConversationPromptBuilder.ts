@@ -48,6 +48,45 @@ export interface ConversationPromptContext {
   systemInstructions?: string;
   /** Active steering instructions from triggered directions */
   activeSteeringInstructions?: string[];
+  /** How long the NPC's replies should be (default 'short') */
+  replyLength?: ReplyLength;
+}
+
+/**
+ * How long an NPC's reply should be. People speak in short turns: single-unit
+ * turns in casual talk average under 5 words, telephone turns 14-16, text
+ * messages 8-14. Left to themselves, models answer in paragraphs (Sonnet 5.5
+ * gave 70-200 words a turn in the author's test conversation, 2026-12-03), so
+ * conversations default to 'short'. 'none' leaves the length to the model.
+ */
+export type ReplyLength = 'short' | 'medium' | 'none';
+
+export function normalizeReplyLength(value: unknown): ReplyLength {
+  return value === 'medium' || value === 'none' ? value : 'short';
+}
+
+/** The reply-length rule for a live NPC turn ('' for 'none'). */
+export function replyLengthInstruction(value: unknown): string {
+  switch (normalizeReplyLength(value)) {
+    case 'none':
+      return '';
+    case 'medium':
+      return 'REPLY LENGTH: Keep each reply to a short paragraph: at most about five sentences (around 80 words), with one question at a time. No lists or headings.';
+    default:
+      return 'REPLY LENGTH: Speak the way people do in conversation: usually one to three short sentences (about 15 to 40 words), and ask at most one question at a time. Do not lay out every option at once; mention one or two and let the player ask for more. No lists or headings. Go a little longer only when the player asks you to explain something.';
+  }
+}
+
+/** The per-line length rule for a generated dialog tree ('' for 'none'). */
+export function dialogTreeLineLength(value: unknown): string {
+  switch (normalizeReplyLength(value)) {
+    case 'none':
+      return '';
+    case 'medium':
+      return '2-4 sentences';
+    default:
+      return '1-3 short sentences (about 15 to 40 words), with at most one question';
+  }
 }
 
 /**
@@ -118,6 +157,10 @@ export function buildConversationSystemPrompt(ctx: ConversationPromptContext): s
     }
   }
 
+  // Before the author's own instructions, so those can say otherwise.
+  const lengthRule = replyLengthInstruction(ctx.replyLength);
+  if (lengthRule) parts.push(`\n${lengthRule}`);
+
   if (ctx.systemInstructions) {
     parts.push(`\nADDITIONAL INSTRUCTIONS: ${ctx.systemInstructions}`);
   }
@@ -148,9 +191,14 @@ export function buildDirectionEvaluationPrompt(
   history: ConversationTurn[],
   turnNumber: number,
 ): string {
-  // Only show trigger conditions to the evaluator — actions are internal
+  // Only show trigger conditions to the evaluator — actions are internal.
+  // The "requires variable" guard is left out: the beat has already dropped
+  // every direction whose guard isn't met, and the evaluator is never told
+  // variable values. Shown "AND variable X equals true", a careful model
+  // (Sonnet 5.5) declines the direction because it can't confirm X, and a
+  // chain of guarded directions never advances to its exit.
   const directionDescriptions = directions.map((d, i) => {
-    const triggerDesc = formatTriggerDescription(d);
+    const triggerDesc = formatTriggerDescription(d, false);
     return `  ${i}: ${triggerDesc}${d.once ? ' (once only)' : ''}`;
   });
   // The history before the latest message: that one is quoted from below.
@@ -188,7 +236,7 @@ function formatDirectionAsRule(dir: ConversationDirection): string {
   return `${trigger}: ${action}`;
 }
 
-function formatTriggerDescription(dir: ConversationDirection): string {
+function formatTriggerDescription(dir: ConversationDirection, includeGuard = true): string {
   const t = dir.trigger;
   const neg = t.negate ? ' does NOT' : '';
   let desc: string;
@@ -220,11 +268,12 @@ function formatTriggerDescription(dir: ConversationDirection): string {
   }
 
   // Append variable guard if present
-  if (dir.requiresVariable) {
+  if (includeGuard && dir.requiresVariable) {
     const guardVal = dir.requiresVariableValue;
+    const not = dir.requiresVariableNegate;
     desc += guardVal
-      ? ` AND variable "${dir.requiresVariable}" equals ${JSON.stringify(guardVal)}`
-      : ` AND variable "${dir.requiresVariable}" is set`;
+      ? ` AND variable "${dir.requiresVariable}" ${not ? 'does NOT equal' : 'equals'} ${JSON.stringify(guardVal)}`
+      : ` AND variable "${dir.requiresVariable}" is ${not ? 'NOT ' : ''}set`;
   }
 
   return desc;

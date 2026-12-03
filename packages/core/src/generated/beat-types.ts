@@ -3,7 +3,7 @@
  * DO NOT EDIT MANUALLY - Run 'npm run generate:types' to regenerate
  * 
  * Schema Version: 2.17.0
- * Generated: 2026-10-30T02:46:40.141Z
+ * Generated: 2026-12-03T10:05:19.027Z
  */
 
 // ============================================
@@ -330,12 +330,12 @@ export interface MultiChoiceParameters {
 }
 
 /**
- * Choose Your Character - The player picks who to be (or who joins them): a Multi Choice whose options each cast a character into a role from Project Settings → Roles. Each option shows the character's name and a short description, as a button or as a picture card (optionStyle).
+ * Choose Your Character - The player picks who to be (or who joins them): a Multi Choice whose options each cast a character into a role from Characters ▸ Roles. Each option shows the character's name and a short description, as a button or as a picture card (optionStyle).
  * Category: visible
  * Connection Type: multiple
  */
 export interface ChooseCharacterParameters {
-  /** The role the picked character fills (a role id from Project Settings → Roles, e.g. 'player' for the protagonist). Later beats refer to it as @player in speaker/NPC/character fields and ${@player.name}, ${@player.they} in text. */
+  /** The role the picked character fills (a role id from Characters ▸ Roles, e.g. 'player' for the protagonist). Later beats refer to it as @player in speaker/NPC/character fields and ${@player.name}, ${@player.they} in text. */
   role: string;
   /** Prompt shown above the characters. Supports ${@role.name} placeholders like any text. */
   question: string;
@@ -803,7 +803,7 @@ export interface GpsLocationParameters {
 export interface IndoorLocationParameters {
   /** Behaviour mode: 'display' shows the floor plan with a continue button; 'trigger-on-arrival' resolves when the player enters the radius around the target beacon; 'trigger-on-departure' resolves when the player leaves it. */
   mode: string;
-  /** UUID of the target beacon — must match a beacon configured in Project Settings → Location & XR → Indoor venue → Beacons. */
+  /** UUID of the target beacon — must match a beacon configured in Project Settings ▸ Location & AR ▸ Indoor venue ▸ Beacons. */
   targetBeaconUuid: string;
   /** Proximity radius in metres. Falls back to LocationSettings.defaultProximityRadiusM when unset, then 5m (room-scale default — indoor is tighter than outdoor). */
   radiusMeters?: number | undefined;
@@ -1143,6 +1143,8 @@ export interface AiDialogTreeParameters {
   includeChoiceHistory?: boolean | undefined;
   /** Maximum conversation turns */
   maxTurns?: number | undefined;
+  /** How long each NPC line in the generated tree is. 'short' (default) = one to three short sentences with at most one question; 'medium' = two to four sentences; 'none' = no rule beyond keeping the tree compact. */
+  replyLength?: string | undefined;
   /** Cap on player choices per dialog node AFTER the opening turn (the opening turn may offer one more). Tree size — and generation TIME the player waits — grow exponentially with branching: at 5 turns, 3 choices per turn is a 40+ node tree (about 2 minutes to generate on any model), while 2 halves it and 5-turn depth with cap 2 is the sweet spot for a personal conversation. Unset = the model chooses (2-3). Generating stories SHOULD set this (2 is a good default) on any aiDialogTree with maxTurns 4+. */
   maxChoicesPerTurn?: number | undefined;
   /** How the dialog renders. 'stacked' keeps the NPC text on top with choices below (visual-novel). 'conversation' lays text on one side and choices on the other. 'chat-scroll' is a scrollable chat history. 'chat-bubble' shows one bubble at a time. 'custom' reads slotIntent anchors. Lives in the LEFT-side VE settings panel. */
@@ -1327,6 +1329,8 @@ export interface AiConversationParameters {
   directions?: Object[] | undefined;
   /** Maximum conversation turns before fallback exit */
   maxTurns?: number | undefined;
+  /** How long the NPC's replies are. 'short' (default) = one to three short sentences and one question at a time, the way people talk; 'medium' = a short paragraph of up to about five sentences; 'none' = no rule, the model decides (often several paragraphs). Use 'short' for natural conversation; choose 'medium' for an NPC who explains or tells stories. */
+  replyLength?: string | undefined;
   /** Beat to go to when max turns are reached — the bare beat id as a string (e.g. "beat_12"), not a { target } object. Also used if the AI is not set up or fails, so a story can always leave the conversation. */
   fallbackExitTarget?: Connection | undefined;
   /** Instruction for the NPC's closing line when Max Turns is reached (e.g. "apologise that time is up and suggest meeting again next week"). The NPC says it before the story moves to the fallback exit, so the conversation ends instead of stopping mid-exchange. Empty = no closing line. Direction exits have their own actionExitMessage. */

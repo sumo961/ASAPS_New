@@ -5528,6 +5528,31 @@
             "help": "How many times the player can speak before the conversation ends."
           }
         },
+        "replyLength": {
+          "type": "string",
+          "required": false,
+          "default": "short",
+          "description": "How long each NPC line in the generated tree is. 'short' (default) = one to three short sentences with at most one question; 'medium' = two to four sentences; 'none' = no rule beyond keeping the tree compact.",
+          "ui": {
+            "control": "select",
+            "label": "Reply Length",
+            "options": [
+              {
+                "value": "short",
+                "label": "Short (1-3 sentences, like talk)"
+              },
+              {
+                "value": "medium",
+                "label": "Medium (a short paragraph)"
+              },
+              {
+                "value": "none",
+                "label": "No limit (compact, the model decides)"
+              }
+            ],
+            "help": "People talk in short turns. Short keeps each NPC line to one to three sentences; Medium allows two to four."
+          }
+        },
         "maxChoicesPerTurn": {
           "type": "number",
           "required": false,
@@ -6736,7 +6761,7 @@
             "requiresVariable": {
               "type": "string",
               "required": false,
-              "description": "Additional guard: only fire if this variable is set (enables chaining directions)",
+              "description": "Additional guard: this direction is only considered while this variable is set (or has the Required Value). Lets directions chain: one direction sets a variable, the next requires it. A steering direction unlocked this way can fire on the same player message; a direction that ends the conversation waits for the player's next message, so 'complete, then confirm' always takes two turns. With 'Is NOT' ticked the guard is inverted.",
               "ui": {
                 "label": "Requires Variable (optional)"
               }
@@ -6744,9 +6769,18 @@
             "requiresVariableValue": {
               "type": "string",
               "required": false,
-              "description": "Expected value (leave empty to just check existence)",
+              "description": "Expected value (leave empty to just check that the variable is set)",
               "ui": {
                 "label": "Required Value"
+              }
+            },
+            "requiresVariableNegate": {
+              "type": "boolean",
+              "required": false,
+              "default": false,
+              "description": "Invert the guard: the direction is only considered while the variable is NOT set (or does NOT have the Required Value). Use it for a direction that should stop applying once something has happened, e.g. 'steer back to the topic' only until the topic variable is set.",
+              "ui": {
+                "label": "Is NOT (guard applies until the variable is set / has the value)"
               }
             },
             "actionType": {
@@ -6864,6 +6898,31 @@
             "max": 50,
             "label": "Max Turns",
             "help": "How many times the player can speak before the conversation is wrapped up."
+          }
+        },
+        "replyLength": {
+          "type": "string",
+          "required": false,
+          "default": "short",
+          "description": "How long the NPC's replies are. 'short' (default) = one to three short sentences and one question at a time, the way people talk; 'medium' = a short paragraph of up to about five sentences; 'none' = no rule, the model decides (often several paragraphs). Use 'short' for natural conversation; choose 'medium' for an NPC who explains or tells stories.",
+          "ui": {
+            "control": "select",
+            "label": "Reply Length",
+            "options": [
+              {
+                "value": "short",
+                "label": "Short (1-3 sentences, like talk)"
+              },
+              {
+                "value": "medium",
+                "label": "Medium (a short paragraph)"
+              },
+              {
+                "value": "none",
+                "label": "No limit (the model decides)"
+              }
+            ],
+            "help": "People talk in short turns. Short keeps the NPC to one to three sentences and one question at a time; without a limit, models often answer in several paragraphs."
           }
         },
         "fallbackExitTarget": {

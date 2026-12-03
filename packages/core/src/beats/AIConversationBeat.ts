@@ -32,7 +32,9 @@ import {
   buildExtractionPrompt,
   DIRECTION_EVALUATION_SCHEMA,
   extractionSchema,
+  normalizeReplyLength,
   type ConversationTurn,
+  type ReplyLength,
 } from '../utils/ConversationPromptBuilder';
 import { waitForTTS, waitForReadingTime } from '../utils/ttsWait';
 import { buildDossierForRef, resolveCharacterDisplayName, sceneNotesFor } from '../utils/dossier';
@@ -84,6 +86,9 @@ export interface AIConversationBeatParams {
 
   /** Presentation style: 'chat' scrolling panel (default) or 'dialog' positioned back-and-forth */
   presentation?: 'chat' | 'dialog';
+
+  /** How long the NPC's replies should be (default 'short') */
+  replyLength?: ReplyLength;
 }
 
 export class AIConversationBeat extends Beat {
@@ -106,6 +111,8 @@ export class AIConversationBeat extends Beat {
    *  back-and-forth NPC dialog box + text input, one exchange at a time
    *  (fixed-canvas capable). Defaults to 'chat' for backward compatibility. */
   public presentation: 'chat' | 'dialog';
+  /** How long the NPC's replies should be. A beat saved without it gets 'short'. */
+  public replyLength: ReplyLength;
 
   constructor(config: BeatConfig & {
     parameters?: Partial<AIConversationBeatParams>;
@@ -136,6 +143,7 @@ export class AIConversationBeat extends Beat {
     this.enableVoiceInput = params.enableVoiceInput ?? config.enableVoiceInput ?? false;
     this.language = params.language || config.language;
     this.presentation = params.presentation ?? config.presentation ?? 'chat';
+    this.replyLength = normalizeReplyLength(params.replyLength ?? (config as any).replyLength);
   }
 
   getParameters(): Record<string, any> {
@@ -157,6 +165,7 @@ export class AIConversationBeat extends Beat {
       enableVoiceInput: this.enableVoiceInput,
       language: this.language,
       presentation: this.presentation,
+      replyLength: this.replyLength,
     };
   }
 
@@ -183,6 +192,7 @@ export class AIConversationBeat extends Beat {
     if (params.enableVoiceInput !== undefined) this.enableVoiceInput = params.enableVoiceInput;
     if (params.language !== undefined) this.language = params.language;
     if (params.presentation !== undefined) this.presentation = params.presentation;
+    if (params.replyLength !== undefined) this.replyLength = normalizeReplyLength(params.replyLength);
   }
 
   /**
@@ -224,6 +234,7 @@ export class AIConversationBeat extends Beat {
       triggerDescription: d.trigger.description || '',
       requiresVariable: d.requiresVariable || '',
       requiresVariableValue: d.requiresVariableValue != null ? String(d.requiresVariableValue) : '',
+      requiresVariableNegate: d.requiresVariableNegate ?? false,
       actionType: primaryType === 'set-variable' ? 'steer' : primaryType,
       actionInstruction: d.action.instruction || (d.action.type === 'multi'
         ? d.action.actions?.find(a => a.type === 'steer')?.instruction || ''
@@ -271,6 +282,35 @@ export class AIConversationBeat extends Beat {
         met = false;
     }
     return t.negate ? !met : met;
+  }
+
+  /**
+   * Whether a direction's "requires variable" guard lets it be considered.
+   * No guard: always. With a value: the variable equals it (compared as
+   * text). Without: the variable is set (truthy). `requiresVariableNegate`
+   * inverts the result, so a direction can apply only UNTIL something has
+   * happened ("wings is not set").
+   */
+  static guardMet(d: ConversationDirection, context: { getVariable(name: string): any }): boolean {
+    if (!d.requiresVariable) return true;
+    const actual = context.getVariable(d.requiresVariable);
+    const met = (d.requiresVariableValue !== undefined && d.requiresVariableValue !== '')
+      ? String(actual) === String(d.requiresVariableValue)
+      : !!actual;
+    return d.requiresVariableNegate ? !met : met;
+  }
+
+  /** Whether firing this direction ends the conversation. */
+  static directionExits(d: ConversationDirection): boolean {
+    return !!collectActions([d], [0]).exitTarget;
+  }
+
+  private static describeGuard(d: ConversationDirection): string {
+    const hasVal = d.requiresVariableValue !== undefined && d.requiresVariableValue !== '';
+    const not = d.requiresVariableNegate;
+    return hasVal
+      ? `${d.requiresVariable} ${not ? 'is not' : 'is'} "${d.requiresVariableValue}"`
+      : `${d.requiresVariable} ${not ? 'is not set' : 'is set'}`;
   }
 
   /**
@@ -344,6 +384,7 @@ export class AIConversationBeat extends Beat {
     };
     if (flat.requiresVariable) dir.requiresVariable = flat.requiresVariable;
     if (flat.requiresVariableValue) dir.requiresVariableValue = flat.requiresVariableValue;
+    if (flat.requiresVariable && flat.requiresVariableNegate) dir.requiresVariableNegate = true;
     return dir;
   }
 
@@ -512,6 +553,7 @@ export class AIConversationBeat extends Beat {
           turnNumber: 0,
           maxTurns: this.maxTurns,
           systemInstructions: this.systemInstructions,
+          replyLength: this.replyLength,
         });
 
         openingText = await this.generateNPCResponse(aiService, systemPrompt, []);
@@ -561,19 +603,9 @@ export class AIConversationBeat extends Beat {
             return false;
           }
           // Check variable guard — filter out directions whose guard isn't met
-          if (d.requiresVariable) {
-            const actualVal = context.getVariable(d.requiresVariable);
-            if (d.requiresVariableValue !== undefined && d.requiresVariableValue !== '') {
-              if (String(actualVal) !== String(d.requiresVariableValue)) {
-                console.log(`[AIConversationBeat ${this.id}] Direction ${d.id} skipped (${d.requiresVariable}="${actualVal}" ≠ "${d.requiresVariableValue}")`);
-                return false;
-              }
-            } else {
-              if (!actualVal) {
-                console.log(`[AIConversationBeat ${this.id}] Direction ${d.id} skipped (${d.requiresVariable} not set)`);
-                return false;
-              }
-            }
+          if (!AIConversationBeat.guardMet(d, context)) {
+            console.log(`[AIConversationBeat ${this.id}] Direction ${d.id} skipped (guard: ${AIConversationBeat.describeGuard(d)}; ${d.requiresVariable}="${context.getVariable(d.requiresVariable!)}")`);
+            return false;
           }
           return true;
         });
@@ -654,7 +686,9 @@ export class AIConversationBeat extends Beat {
                 if (dir?.once) firedOnceDirections.add(dir.id);
               }
 
-              console.log(`[AIConversationBeat ${this.id}] Triggered directions: ${triggeredIndices.join(', ')}`);
+              console.log(`[AIConversationBeat ${this.id}] Triggered directions (${triggeredIndices.length}): ${triggeredIndices.map(i => activeDirections[i]?.id).join(', ')}`);
+            } else {
+              console.log(`[AIConversationBeat ${this.id}] Triggered directions: none`);
             }
           } catch (err) {
             console.warn(`[AIConversationBeat ${this.id}] Direction evaluation failed:`, err);
@@ -670,17 +704,22 @@ export class AIConversationBeat extends Beat {
 
         // Re-evaluate: if variables changed, check if previously-guarded directions
         // are now active and should fire in the same turn.
+        //
+        // Not the ones that end the conversation: a direction that only became
+        // active through a variable set in this turn waits for the player's
+        // next message before it can exit. Otherwise a "complete, then
+        // confirm" chain collapses into one turn: the message that completes
+        // the order ("OK: 12 grilled wings with lemon pepper") is also read as
+        // the confirmation, and the beat exits before the NPC has asked
+        // (Sonnet 5.5, author's wings conversation, 2026-12-03).
         if (variableSets.length > 0 && !exitTarget) {
           const newlyActive = this.directions.filter(d => {
             if (activeDirections.includes(d)) return false;
             if (d.once && firedOnceDirections.has(d.id)) return false;
-            if (d.requiresVariable) {
-              const actualVal = context.getVariable(d.requiresVariable);
-              if (d.requiresVariableValue !== undefined && d.requiresVariableValue !== '') {
-                if (String(actualVal) !== String(d.requiresVariableValue)) return false;
-              } else {
-                if (!actualVal) return false;
-              }
+            if (!AIConversationBeat.guardMet(d, context)) return false;
+            if (AIConversationBeat.directionExits(d)) {
+              console.log(`[AIConversationBeat ${this.id}] Direction ${d.id} became active this turn; it can exit from the player's next message`);
+              return false;
             }
             return true;
           });
@@ -730,7 +769,7 @@ export class AIConversationBeat extends Beat {
                   const dir = newlyActive[idx];
                   if (dir?.once) firedOnceDirections.add(dir.id);
                 }
-                console.log(`[AIConversationBeat ${this.id}] Re-eval triggered: ${reTriggered.join(', ')}`);
+                console.log(`[AIConversationBeat ${this.id}] Re-eval triggered (${reTriggered.length}): ${reTriggered.map(i => newlyActive[i]?.id).join(', ')}`);
               }
             } catch (err) {
               console.warn(`[AIConversationBeat ${this.id}] Re-evaluation failed:`, err);
@@ -788,6 +827,7 @@ export class AIConversationBeat extends Beat {
           turnNumber,
           maxTurns: this.maxTurns,
           systemInstructions: this.systemInstructions,
+          replyLength: this.replyLength,
           activeSteeringInstructions: steeringInstructions,
         });
 
