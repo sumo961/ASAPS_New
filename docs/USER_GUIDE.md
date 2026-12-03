@@ -1722,6 +1722,8 @@ Unlike AI Dialog Tree (which pre-generates a branching tree), AI Conversation ge
 - **Context Toggles** - Include variables, inventory, visited beats, choice history
 - **System Instructions** - Additional rules for the AI
 
+![Max Turns set to 10 and, below it, Reply Length set to Short (1-3 sentences, like talk), with the note that people talk in short turns](images/118-aiconversation-reply-length.png)
+
 **Presentation: Chat vs Dialog (v0.9.82).** AI Conversation can look like a messaging app *or* like a classic dialog scene — your pick, per beat. Select the beat in the flowchart and open its **Visual Editor** tab; the choice lives in the left panel's **Conversation Settings** section (deliberately *not* in the Inspector, because it's a visual-presentation decision):
 
 - **Chat (scrolling panel)** — the default. A responsive, messaging-style scrolling conversation panel. Existing conversations keep this look unchanged.
@@ -1758,6 +1760,10 @@ Directions are the heart of AI Conversation. Each direction has a **trigger** an
 - **Negate Triggers** - Invert a trigger (fires when the condition is NOT met)
 - **AI Value Extraction** - Instead of setting a static variable value, provide an extraction prompt and let the AI determine the value from the conversation context
 - **Exit Messages** - When an exit direction fires, the NPC can deliver a farewell line that acknowledges what the player just said
+
+![One direction in the Properties panel. Trigger Topic Mentioned with Negate (NOT) ticked and the keyword wings; Requires Variable wings, Required Value true, and Is NOT ticked; the action steers the conversation back to chicken wings](images/117-aiconversation-direction-guard.png)
+
+*This direction nudges the conversation back to wings whenever the player talks about something else, and stops once the variable* `wings` *is "true".*
 
 **When to Use:** Open-ended conversations, investigation scenes where the player can ask anything, therapy/counseling simulations, NPC shopkeepers, any scenario where pre-scripted branches feel too limiting.
 

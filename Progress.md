@@ -1,5 +1,21 @@
 # ASAPS Modern - Progress Log
 
+## Unreleased (since v0.9.168, 2026-12-03)
+
+### Overview
+User Guide pictures for the AI Conversation beat, asked for after the v0.9.168 audit.
+
+### User Guide: AI Conversation pictures (author's request, 2026-12-03)
+- `55-aiconversation-presentation.png` retaken: it showed a v0.9.84 header and the old "NPC Personality" label. Now v0.9.168.231, with "In this scene" and today's header.
+- New `117-aiconversation-direction-guard.png`: one direction with Negate (NOT), Requires Variable, Required Value and **Is NOT** (under Variable Guards), with a one-line caption.
+- New `118-aiconversation-reply-length.png`: Max Turns and **Reply Length** (under the AI Conversation settings).
+- Taken in the dev Electron app on the author's "Let's have a conversation" project, read-only: 55 at 1520×920, the other two cropped to the Properties panel. The app was put in light appearance for the shots and set back to dark.
+- Describes the app as released; nothing waits for a release.
+
+**Files modified:** `docs/USER_GUIDE.md`, `docs/images/55-aiconversation-presentation.png`, `docs/images/117-aiconversation-direction-guard.png`, `docs/images/118-aiconversation-reply-length.png`
+
+---
+
 ## 2026-12-03: The natural conversation release: AI conversations that reach their exit, short replies, "Is NOT" guards (v0.9.168)
 
 ### Overview
