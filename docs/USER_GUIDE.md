@@ -1506,7 +1506,7 @@ Click a beat's name and the window closes and takes you to that beat. *nowhere y
   A counter shows its starting value in text from the first beat: `${lives}` reads *5* (or *0*) before anything has changed it. A name that no beat uses as a counter stays as you typed it, so a misspelled `${lifes}` is easy to spot. (Before this, a story counter that nothing had changed yet showed as the raw `${name}`.)
 - **Characters' counters** — trust, health, courage: the numbers a character carries, grouped by character, each with its starting value and the beats that use it. You can't edit them here; their names, starting values and meters are set on the character. **Edit in Characters** opens the Characters window (see [Character Counters](#character-counters-stats)). A counter that [follows a character's feelings](#counter-binding) says so in place of **Set in**, because it isn't set directly: choices change the feeling it shows.
 
-![Story Data ▸ Counters: no story counters yet, and the character Ada's counters: gold, which starts at 12, and trust, fear and spirits, which follow her feelings](images/112-story-data-counters.png)
+![Story Data ▸ Counters: the story counter lives with Starts at set to 5 and the Keep when a snapshot is restored tick box, and below it the character Ada's counters, beginning with gold, which starts at 12](images/112-story-data-counters.png)
 
 ---
 
@@ -4139,8 +4139,8 @@ Need two checks in one decision (*has the key OR trusts the player*)? Add them u
 
 **"Did you mean …?"** When you type a new name in a name dropdown (**+ New...**) and it is very close to one that already exists (`hasLatern` next to `hasLantern`), a **Did you mean "hasLantern"?** link appears below it. Click it to use the existing name, or ignore it if you really do mean a new one. A misspelled name is easy to miss, because the check just never sees what it's looking for.
 
-![Condition Type dropdown showing the Character affect group](images/26-condition-type-dropdown-affect.png)
-*The Condition Type dropdown. Classic checks at the top, the new Character affect group at the bottom. The runtime evaluates these the same way it evaluates "player has lantern" — it just checks a different slice of state.*
+![The Condition Type list of a Condition Check: the classic checks, then the Character affect group and the XR / sensors group](images/26-condition-type-dropdown-affect.png)
+*The Condition Type list, shown here opened out. Classic checks at the top (Visited Beat is the last of them), then the Character affect group and the XR / sensors group. The runtime evaluates these the same way it evaluates "player has lantern" — it just checks a different slice of state.*
 
 ### Affect-Aware Forms
 
