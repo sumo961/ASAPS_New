@@ -3,7 +3,7 @@
  * DO NOT EDIT MANUALLY - Run 'npm run generate:types' to regenerate
  * 
  * Schema Version: 2.17.0
- * Generated: 2026-12-07T23:32:23.275Z
+ * Generated: 2026-12-08T21:13:49.927Z
  */
 
 // ============================================

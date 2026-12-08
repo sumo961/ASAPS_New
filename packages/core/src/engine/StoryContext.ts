@@ -2489,6 +2489,12 @@ export class StoryContext extends EventEmitter {
       case 'timer':
         // The seconds LEFT (0 once it ran out or if it was never set), not
         // the length it was started with.
+        // "Timer Expired" (the Condition beat's fourth check): the timer was
+        // set and has run out. A timer that was never set, or was stopped,
+        // has not expired. Had no case, so it was always false.
+        if ((condition.operator as string) === 'expired') {
+          return this.state.timers[varName] !== undefined && this.getTimer(varName) <= 0;
+        }
         leftValue = this.getTimer(varName);
         // Ensure rightValue is numeric for timer comparisons
         if (rightValue === undefined || rightValue === null || Number.isNaN(Number(rightValue))) {

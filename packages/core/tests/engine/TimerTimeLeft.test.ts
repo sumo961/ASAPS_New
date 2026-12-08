@@ -46,6 +46,23 @@ describe('timer condition', () => {
     expect(ctx.checkCondition((beat as any).condition)).toBe(true);
   });
 
+  it('"Timer Expired": true once a set timer has run out, not for one never set or stopped (2026-12-09)', () => {
+    const ctx = new StoryContext();
+    const beat = new ConditionBeat({
+      id: 'c', name: 'Too late?', type: 'conditionBeat', conditionType: 'timer',
+      timer: 'bomb', operator: 'expired', trueTarget: 'boom', falseTarget: 'calm',
+    } as any);
+    const expired = () => ctx.checkCondition((beat as any).condition);
+    expect(expired()).toBe(false);            // never set
+    ctx.setTimer('bomb', 10, 'boom');
+    expect(expired()).toBe(false);            // running
+    vi.advanceTimersByTime(10_000);
+    expect(expired()).toBe(true);             // ran out
+    ctx.setTimer('fuse', 10, 'boom');
+    ctx.clearTimer('fuse');
+    expect(ctx.checkCondition({ type: 'timer', timer: 'fuse', operator: 'expired' } as any)).toBe(false);
+  });
+
   it('a timer that ran out, or was never set, has 0 left', () => {
     const ctx = new StoryContext();
     ctx.setTimer('bomb', 10, 'boom');
