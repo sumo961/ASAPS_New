@@ -1,5 +1,29 @@
 # ASAPS Modern - Progress Log
 
+## Unreleased (since v0.9.169, 2026-12-09)
+
+### Overview
+After the release: two User Guide pictures retaken, a real AI generation run of a snapshot story, and the Unity note taken out of the repository.
+
+### User Guide: two pictures retaken (author's request, 2026-12-09)
+- `26-condition-type-dropdown-affect.png`: was a v0.9.42 window without Visited Beat or the XR group. Now the Properties panel of The Last Ferry's Condition Check with the Condition Type list opened out (the list is shown inline: a browser's own drop-down cannot be captured). Caption updated.
+- `112-story-data-counters.png`: showed "No story counters yet". Now a story counter `lives` with **Starts at** 5 and the keep tick box, above the character Ada's counters. Alt text updated.
+- Both taken in an isolated browser tab, light appearance, on throwaway copies of the bundled templates.
+
+### Snapshots: a real generation run (author's request, 2026-12-09)
+The release had only tested the AI guidance and the import path. One "Build from a prompt" run on the author's configured provider (Claude Opus 4.8, highest effort; 34,548 output tokens, about 7.5 minutes) with a prompt describing a night nurse's repeating hour in plain words, no mechanics named.
+- **What the model used:** `saveSnapshot` on the link into the hub and `restoreSnapshot` on the link out of the 04:00 screen; two variables with `keepOnRestore`; a top-level `storyCounters` entry for the loop count with `keepOnRestore`; a character counter with a start of 3 and a meter for the pager; a Condition Check with `visitedBeat` and `memory: "forgotten"` for the déjà vu; the story clock set and advanced.
+- **Played in the Preview:** first hour lost (clock 03:00 → 03:40 → 04:00, the winning choice hidden without the knowledge); after the restore the clock read 03:00 and the pager meter was full; the déjà vu line appeared on the second walk; the kept knowledge unlocked the winning choice; the ending read "It took 2 runs".
+- **Noticed, not changed:** the normalizer adds `name: "variable"` and `value: ""` to Set Variable beats of type `fictionalTime` and logs "missing variable/counter name" for them. Harmless here, but noise. The story can be won in the first hour (read the chart, study the monitors, wait), so the loop is not forced: a design matter the guidance does not address.
+- The generated project "The Hour Again" is left in the dev browser profile's library; "Phase Viz Test", which was open there, stays in the library as the app's own prompt says.
+
+### The Unity export note stays local (author's correction, 2026-12-09)
+`docs/Unity-Export-Options.md` had been committed with the v0.9.169 documents. Removed from the repository (the file stays on disk, listed in `.git/info/exclude`). It is still in the history of the public repository and inside the v0.9.169 tag.
+
+**Files modified:** `docs/USER_GUIDE.md`, `docs/images/26-condition-type-dropdown-affect.png`, `docs/images/112-story-data-counters.png`
+
+---
+
 ## 2026-12-09: The time loop release: snapshots, story counters that start where you say, The Noon Bell template (v0.9.169)
 
 ### Overview
