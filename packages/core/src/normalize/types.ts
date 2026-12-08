@@ -92,6 +92,8 @@ export interface BeatTypeSpec {
 export interface ParameterSpec {
   type?: string;
   required?: boolean;
+  /** Not required when another parameter has this value. */
+  requiredUnless?: { field: string; value: unknown };
   default?: any;
   description?: string;
   /** Alternate names accepted from messy input; renamed to the canonical name. */

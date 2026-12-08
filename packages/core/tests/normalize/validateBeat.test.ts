@@ -238,3 +238,15 @@ describe('validateBeat — empty-string-as-missing semantics (issue #120)', () =
     expect(result.errors.find(e => e.message.includes("'value'"))).toBeDefined();
   });
 });
+
+describe('validateBeat — a beat that sets the story clock', () => {
+  const clock = { id: 'c', name: 'c', type: 'setVariable', parameters: { type: 'fictionalTime', operation: 'set', timeHour: 3, timeMinute: 0 } };
+  it('needs no name and no value', () => {
+    const errors = validateBeat(clock as any, schema, emptyRefIndex).errors;
+    expect(errors.filter((e: any) => /Required parameter '(name|value)'/.test(e.message))).toEqual([]);
+  });
+  it('a variable beat still needs its name', () => {
+    const errors = validateBeat({ ...clock, parameters: { type: 'variable' } } as any, schema, emptyRefIndex).errors;
+    expect(errors.some((e: any) => /Required parameter 'name'/.test(e.message))).toBe(true);
+  });
+});

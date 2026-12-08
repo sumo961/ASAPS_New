@@ -69,6 +69,9 @@ export function validateBeat(
     // Per-condition-type required-field check (below) handles the real
     // requirements.
     if (beatSpec.nested && Object.prototype.hasOwnProperty.call(beatSpec.nested, name)) continue;
+    // A parameter another field makes unnecessary: a Set Variable beat that
+    // sets the story clock (type fictionalTime) has no name and no value.
+    if (spec.requiredUnless && params[spec.requiredUnless.field] === spec.requiredUnless.value) continue;
     const value = params[name];
     // Empty string counts as missing ONLY for string-typed fields. For
     // `any` / `number` / `boolean` / `array` / `object`, an empty string

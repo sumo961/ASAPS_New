@@ -435,7 +435,12 @@ export class AIService {
       const hasCounterOperation = params.operation &&
         ['add', 'change', 'subtract', 'multiply', 'divide'].includes(params.operation);
 
-      if (hasCounterOperation && params.type !== 'counter') {
+      // A beat that sets the story clock has no name and no counter: leave it
+      // as it is. It was turned into a counter when its operation was
+      // "subtract", and given the name "variable" and an empty value otherwise.
+      const setsClock = params.type === 'fictionalTime';
+
+      if (hasCounterOperation && params.type !== 'counter' && !setsClock) {
         const oldType = params.type;
         params.type = 'counter';
         console.log(`[AIService] Fixed type: "${oldType}" → "counter" (has operation="${params.operation}") for beat ${beat.id}`);
@@ -453,13 +458,13 @@ export class AIService {
       }
 
       // Ensure name is provided - use a default if missing
-      if (!params.name && !params.variableName && !params.variable) {
+      if (!setsClock && !params.name && !params.variableName && !params.variable) {
         params.name = params.type === 'counter' ? 'counter' : 'variable';
         console.warn(`[AIService] Beat ${beat.id} missing variable/counter name, defaulting to "${params.name}"`);
       }
 
       // Ensure value is provided
-      if (params.value === undefined) {
+      if (!setsClock && params.value === undefined) {
         params.value = params.type === 'counter' ? 0 : '';
         console.warn(`[AIService] Beat ${beat.id} missing value, defaulting to ${params.value}`);
       }

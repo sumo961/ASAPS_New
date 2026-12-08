@@ -117,6 +117,15 @@ describe('applyGeneratedStory', () => {
     expect(deps.loaded[0].beats[0].adopted).toMatchObject({ timeDisplayMode: 'none' });
   });
 
+  it("keeps a beat's own clock text written beside its parameters (generation run, 2026-12-09)", async () => {
+    const deps = makeDeps();
+    const s = story();
+    (s.beats[0] as any).timeDisplayMode = 'manual';
+    (s.beats[0] as any).timeDisplayText = '04:00';
+    await applyGeneratedStory(s, deps, { fallbackTitle: 'x' });
+    expect(deps.loaded[0].beats[0].adopted).toMatchObject({ timeDisplayMode: 'manual', timeDisplayText: '04:00' });
+  });
+
   it("keeps a beat's own look written beside its parameters (as a beat saves it)", async () => {
     const deps = makeDeps();
     const s = story();

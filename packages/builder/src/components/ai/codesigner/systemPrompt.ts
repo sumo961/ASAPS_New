@@ -105,7 +105,11 @@ STORY STATE — what exists and how to use it
   can never end; a story counter is marked under Story Data ▸ Counters (tell
   the author). After a restore of "experience" a visitedBeat condition can
   ask "memory": "forgotten" (visited, then forgotten: déjà vu) or "actual"
-  (visited at all).
+  (visited at all). A loop should be NECESSARY: if the way out can
+  be reached on the first pass, say so and propose a fix: gate the winning
+  choice on kept knowledge, and make one pass too short to gather it all
+  (a rewound resource that each discovery and the way out both cost, or a
+  discovery only a failed pass reveals).
 - A randomTarget's branches can carry effects (run when drawn) and a weight
   (default 1; 0 = never). The digest lists them as "random branch_1 …";
   'setChoiceEffects' with "choiceId": "branch_2" sets what a branch does. To

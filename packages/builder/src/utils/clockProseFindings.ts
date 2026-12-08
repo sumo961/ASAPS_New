@@ -82,6 +82,30 @@ function clockStep(beat: any): ClockStep | null | undefined {
   return { by: delta };
 }
 
+/**
+ * The effects that run when a link is taken: on the object that holds the
+ * link's target (a choice, `parameters.connection`), or on the beat's own
+ * connection to that target.
+ */
+function linkEffects(beat: any, link: { target: string; path?: string }): any[] {
+  const found: any[] = [];
+  if (link.path) {
+    const parts = link.path.replace(/\[(\d+)\]/g, '.$1').split('.').slice(0, -1);
+    let holder: any = beat?.parameters;
+    for (const key of parts) holder = holder?.[key];
+    if (Array.isArray(holder?.effects)) found.push(...holder.effects);
+  }
+  if (found.length === 0) {
+    for (const c of Array.isArray(beat?.connections) ? beat.connections : []) {
+      if (c?.targetId === link.target && Array.isArray(c.effects)) { found.push(...c.effects); break; }
+    }
+  }
+  return found;
+}
+
+/** Does a Restore Snapshot effect bring the clock back? (No parts = everything.) */
+const restoresClock = (e: any) => e?.type === 'restoreSnapshot' && (!Array.isArray(e.parts) || e.parts.length === 0 || e.parts.includes('clock'));
+
 export function findClockProseMismatches(story: any, startId: string | null): ClockProseMismatch[] {
   const beats: any[] = Array.isArray(story?.beats) ? story.beats : [];
   const byId = new Map<string, any>(beats.filter((b) => b?.id).map((b) => [b.id, b]));
@@ -108,8 +132,30 @@ export function findClockProseMismatches(story: any, startId: string | null): Cl
     arrive.set(id, next);
     return true;
   };
-  merge(startId, new Set(['unset']));
+  // Snapshots: the clock times a name was saved with, and the beats whose
+  // links restore it (walked again when the saved times grow). A restore puts
+  // the clock back to one of those; before, the walk carried the time on
+  // across the restore and a time loop's "03:00" drew "the clock can show 4:00".
+  const saved = new Map<string, Times>();
+  // Names some link saves. A restore of any other name does nothing in the
+  // engine, so the clock carries on across it.
+  const everSaved = new Set<string>();
+  for (const b of beats) for (const l of beatLinks(b)) for (const e of linkEffects(b, l)) {
+    if (e?.type === 'saveSnapshot' && typeof e.target === 'string') everSaved.add(e.target);
+  }
+  const restorers = new Map<string, Set<string>>();
   const queue = [startId];
+  const save = (name: string, times: Times) => {
+    const have = saved.get(name);
+    if (have === null) return;
+    let next: Times;
+    if (times === null) next = null;
+    else { next = new Set(have ?? []); times.forEach((t) => (next as Set<number | 'unset'>).add(t)); }
+    if (next !== null && have !== undefined && next.size === have.size) return;
+    saved.set(name, next);
+    restorers.get(name)?.forEach((id) => queue.push(id));
+  };
+  merge(startId, new Set(['unset']));
   while (queue.length) {
     const id = queue.shift()!;
     const beat = byId.get(id);
@@ -121,7 +167,23 @@ export function findClockProseMismatches(story: any, startId: string | null): Cl
     else if ('set' in step) out = new Set([step.set]);
     else out = new Set([...into!].map((t) => (t === 'unset' ? 'unset' : (((t + step.by) % DAY) + DAY) % DAY)));
     for (const link of beatLinks(beat)) {
-      if (byId.has(link.target) && merge(link.target, out)) queue.push(link.target);
+      if (!byId.has(link.target)) continue;
+      // Effects on the link run in order: a save notes the time, a restore of
+      // the clock replaces it with what was saved.
+      let onLink: Times | undefined = out;
+      for (const e of linkEffects(beat, link)) {
+        const name = typeof e?.target === 'string' ? e.target : '';
+        if (!name) continue;
+        if (e.type === 'saveSnapshot' && onLink !== undefined) save(name, onLink);
+        else if (restoresClock(e) && everSaved.has(name)) {
+          if (!restorers.has(name)) restorers.set(name, new Set());
+          restorers.get(name)!.add(id);
+          // The save not reached yet: no arrival along this link until it
+          // is; the beat is walked again then.
+          onLink = saved.has(name) ? saved.get(name)! : undefined;
+        }
+      }
+      if (onLink !== undefined && merge(link.target, onLink)) queue.push(link.target);
     }
   }
 

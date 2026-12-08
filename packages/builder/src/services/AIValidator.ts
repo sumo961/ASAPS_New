@@ -132,6 +132,10 @@ export class AIValidator {
     if (beatDefinition.parameters) {
       for (const [paramName, paramDef] of Object.entries(beatDefinition.parameters as any)) {
         if (nestedBlockNames.has(paramName)) continue;
+        // "requiredUnless": a parameter another field makes unnecessary (a
+        // Set Variable beat that sets the story clock has no name).
+        const unless = (paramDef as any).requiredUnless;
+        if (unless && beat.parameters?.[unless.field] === unless.value) continue;
         if ((paramDef as any).required && !(paramName in beat.parameters)) {
           errors.push({
             path: `parameters.${paramName}`,
@@ -327,7 +331,8 @@ export class AIValidator {
     }
 
     // SetVariable validation
-    if (beat.type === 'setVariable') {
+    // A beat that sets the story clock (type fictionalTime) has neither.
+    if (beat.type === 'setVariable' && params.type !== 'fictionalTime') {
       if (!params.name && !params.variableName) {
         warnings.push('SetVariable missing variable/counter name');
       }

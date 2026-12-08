@@ -338,6 +338,9 @@ export class APIServer {
         description: def.description || '',
       };
 
+      if (def.requiredUnless) {
+        result[paramName].requiredUnless = def.requiredUnless;
+      }
       if (def.default !== undefined) {
         result[paramName].default = def.default;
       }

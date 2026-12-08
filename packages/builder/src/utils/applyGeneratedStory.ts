@@ -18,7 +18,7 @@
  * WebSocket de-dup (injection), and the deferred create-project + save.
  */
 import type { Beat } from '@asaps/core';
-import { normalizeStory, buildClustersFromBeats, DEFAULT_THEME_ID } from '@asaps/core';
+import { normalizeStory, buildClustersFromBeats, DEFAULT_THEME_ID, BEAT_BASE_PARAMETERS } from '@asaps/core';
 import type { Character } from '../types/character';
 import type { GlobalSettings } from '../storage/types';
 import { applyTreeLayoutToBeats } from './TreeLayoutAlgorithm';
@@ -410,11 +410,16 @@ export async function applyGeneratedStory(
       // are read only by the constructor; updateParameters drops them.
       beat.adoptBaseParameters(params);
     }
-    // A beat's own look may also come beside its parameters (as the beat
-    // saves it); adoptBaseParameters checks the values.
-    if (beatData.look || beatData.textBoxBorder) {
-      beat.adoptBaseParameters({ look: beatData.look, textBoxBorder: beatData.textBoxBorder });
+    // The settings every beat has may also come beside its parameters (as
+    // the beat saves them); adoptBaseParameters checks the values and fills
+    // only what is not set yet. Only the look was taken from there, so a
+    // generated beat's own clock text (timeDisplayMode "manual" beside its
+    // parameters) was dropped and the HUD showed the running clock.
+    const beside: Record<string, unknown> = {};
+    for (const key of BEAT_BASE_PARAMETERS) {
+      if (key !== 'notes' && beatData[key] !== undefined) beside[key] = beatData[key];
     }
+    if (Object.keys(beside).length) beat.adoptBaseParameters(beside);
     return beat;
   });
   if (unknownBeatTypes.length) {

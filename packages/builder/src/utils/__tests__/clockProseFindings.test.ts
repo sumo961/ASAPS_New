@@ -86,4 +86,29 @@ describe('findClockProseMismatches', () => {
     for (const t of ['infoText', 'dialogTree', 'endScreen', 'multiChoice']) expect(offersTimeDisplay(t)).toBe(true);
     for (const t of ['panorama', 'setVariable', undefined]) expect(offersTimeDisplay(t)).toBe(false);
   });
+
+  describe('snapshots (2026-12-09): a restore puts the clock back', () => {
+    // title → set 03:00 → (save) hub "03:00" → set 04:00 → strike → (restore) hub
+    const loop = (restoreEffect: any) => story([
+      set('init', 3, 0, 'hub'),
+      { id: 'hub', name: 'hub', type: 'infoText', parameters: { text: '03:00. The ward is quiet.', connection: { target: 'late' } } },
+      set('late', 4, 0, 'strike'),
+      { id: 'strike', name: 'strike', type: 'infoText', parameters: { text: '04:00. The clock strikes four.' }, connections: [{ targetId: 'hub', effects: [restoreEffect] }] },
+    ].map((b: any) => (b.id === 'init' ? { ...b, parameters: { ...b.parameters, connection: { target: 'hub', effects: [{ type: 'saveSnapshot', target: 'top' }] } } } : b)));
+
+    it('a time loop back to its first hour is not a mismatch', () => {
+      expect(ids(loop({ type: 'restoreSnapshot', target: 'top' }))).toEqual([]);
+      expect(ids(loop({ type: 'restoreSnapshot', target: 'top', parts: ['clock', 'counters'] }))).toEqual([]);
+    });
+
+    it('a restore that leaves the clock alone still is', () => {
+      expect(ids(loop({ type: 'restoreSnapshot', target: 'top', parts: ['variables'] }))).toEqual(['hub']);
+      expect(ids(loop({ type: 'incrementCounter', target: 'loops', value: 1 }))).toEqual(['hub']);
+    });
+
+    it('a restore of a name nothing saves does nothing, so the clock carries on', () => {
+      expect(ids(loop({ type: 'restoreSnapshot', target: 'never' }))).toEqual(['hub']);
+    });
+  });
+
 });
