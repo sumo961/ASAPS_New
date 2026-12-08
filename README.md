@@ -23,7 +23,7 @@ And this is a story made with it, exported as a web page. **[Play it yourself](h
 **Write and structure**
 - **A flowchart of beats.** 36 beat types: text screens, choices, dialog trees, timed screens, free layouts, video, 360° panoramas, text and keypad input, and more. Drag one in, draw a link, and the story grows. A Script view reads the whole story top to bottom.
 - **A Visual Editor for each screen.** Place text, characters, props and meters. A story can reflow to any screen (responsive) or keep a fixed canvas. Themes set the look; a single beat can look different.
-- **Stories that remember.** Variables, counters, inventory, timers and a story clock, with conditions and effects on any choice. The Story Data window shows where each one is set and tested.
+- **Stories that remember.** Variables, counters, inventory, timers and a story clock, with conditions and effects on any choice. Snapshots save the story state and bring it back, for time loops, rewinds and memory loss. The Story Data window shows where each variable and counter is set and tested.
 - **The everyday tools.** Templates to start from, Undo everywhere, an asset manager, Find & Change, dark mode.
 
 **Characters**
@@ -53,11 +53,11 @@ And this is a story made with it, exported as a web page. **[Play it yourself](h
 - **Desktop apps** for macOS, Windows and Linux (beta) that update themselves.
 - **Work together** with Git built in: commit, push, pull, merge two versions of a story.
 
-## 🆕 Latest release: v0.9.168, the natural conversation release
+## 🆕 Latest release: v0.9.169, the time loop release
 
 ASAPS is in **beta**: the core works, and new releases arrive often.
 
-v0.9.168 makes AI conversations sound like talk and end when they should. The character's replies are now short by default, one to three sentences and one question at a time, where an AI left to itself often answered in several paragraphs. A new **Reply Length** setting on AI Conversation and AI Dialog Tree lets you choose Short, Medium or No limit; conversations you made earlier use Short too. A conversation whose directions build on each other through variables ("the order is complete", then "the order is confirmed") could keep going without ever reaching its exit; that is fixed. A direction's variable guard can now be turned around with **Is NOT**, for a direction that should apply only until something has happened. And a direction that ends the conversation waits for the player's next message when it has only just been unlocked, so the character gets to ask "did I get that right?" before the story moves on.
+v0.9.169 lets a story take things back. A new pair of effects, **Save Snapshot** and **Restore Snapshot**, keeps the state of the story under a name and brings it back later, all of it or only the parts you choose: the day starts over, a character wakes with no memory of last night, a "what if" turns out to be a daydream. Variables and counters can be marked to keep their value through a restore, so a story can count its laps or let the player hold on to what they learned. The story also keeps two records, what it remembers and what really happened, and a condition can ask for something the player did on a day that has since been rewound. The debug tools follow all of this. Story counters can now be given a starting value under Story Data (**Starts at**), and a counter that nothing has changed yet shows its starting value in text instead of the raw `${name}`; stories that relied on seeing the raw placeholder will now show 0. Timer conditions, which never matched, work, and a saved game resumes a countdown where it was. A new template, **The Noon Bell**, is a small time loop you can open and take apart.
 
 Earlier releases:
 - **[VERSION_HISTORY.md](VERSION_HISTORY.md)**: a summary of every release

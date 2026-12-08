@@ -2,7 +2,7 @@
 
 **Your Complete Guide to Building Interactive Narrative Systems**
 
-*Last revised against v0.9.168*
+*Last revised against v0.9.169*
 
 ---
 
@@ -314,7 +314,7 @@ Either way, clicking **Use template** creates *your own copy* of the template as
 
 **Make your own templates.** Use **Export → Template (.asapst)** (under *Share for editing*) to turn any project into a distributable template. See [Export Options](#part-7-testing--publishing) in Part 7.
 
-**Bundled templates.** ASAPS ships with six. Each plays through to an ending whose **Play Again** starts a clean new run from the title screen:
+**Bundled templates.** ASAPS ships with seven. Each plays through to an ending whose restart button (**Play Again**, or *Wake up again* in The Noon Bell) starts a clean new run from the title screen:
 
 - **Rehearsal: The Difficult Client** — one client character with four dispositions (cooperative, hostile, avoidant, ambivalent) drawn at random each playthrough, built on the AI Conversation beat plus character variants. Play it twice and compare. The session ends when you, as the caseworker, close the appointment (an **Exit** direction: Karin answers in character and the story moves on to the Debrief), or after 12 turns with a closing line because the next client is waiting (the **Fallback Exit Target**) — both visible in the Inspector, so you can see how the way out is built when you adapt it. It carries a purple **AI** badge in the gallery because it needs an AI provider configured to play (see [Setting Up AI](#part-6-ai-features)).
 - **The Last Ferry — choose your character** *(new in v0.9.113)* — a short ferry crossing in nine beats that shows [roles](#roles) at work: a [Choose Your Character](#choose-your-character) beat lets you play Mara or Jonas, backing one of the crew in an argument decides who becomes your confidant (Ingrid or Tomas), and the captain is drawn at random. Each scene is written once, for the role. Play it twice as different people and compare. Needs no AI provider.
@@ -322,6 +322,7 @@ Either way, clicking **Use template** creates *your own copy* of the template as
 - **The Oil Lamp — a museum story** — one object seen three ways (as a made thing, a used thing, a taken thing). Shows the Clean Editorial look, a hub that dims paths you've already taken, and in-text hyperlinks. Text-first and asset-free.
 - **23:47 — a chat thriller** — a stranger's phone on a night train and a thread you can't put down. Chat-bubble beats for scripted texting hand off to a live AI conversation and back, in the Dark Cinematic look. Needs an AI provider (purple **AI** badge).
 - **Ordinary Wonders — a GPS walk** — a pocket expedition played outdoors: three targets scattered within 150 m of wherever you stand. The full GPS loop with no authored coordinates (capture your position, scatter walkable targets, a map, arrival geofences, skip exits), in the Playful look.
+- **The Noon Bell — a time loop** — a lighthouse morning that starts over every time the noon bell rings. Shows [snapshots](#snapshots): the title's link saves the morning and the bell restores it. The matchbox **starts at** 3 and is full again each morning, while the count of mornings and what you have read are marked to survive the restore. A line of déjà vu appears only if you went to the cellar on a morning the story has rewound. Text only, 14 beats, no AI needed. Open Story Data ▸ Counters and the effects on the *Title* and *Noon* links to see the wiring.
 
 ### Drag-drop import
 
@@ -1476,8 +1477,9 @@ As a story grows, it gets hard to remember which beat sets `hasKey` and which on
 - **Name** — what you call it in beats, conditions and `${name}` text.
 - **Type** — *Text*, *Number* or *True / false*. The type decides which kind of field you get wherever you set or test the variable; see [True/false and numbers stay what they are](#typed-variables).
 - **Starts as** — the value the variable has when the story begins. It also goes back to this value when an ending's Restart resets variables. (Before v0.9.104 this value was ignored in play and variables started empty; stories that relied on that should check their starting values.)
-- **Description** — a note to yourself about what the variable is for.
+- **Description** — a note to yourself about what the variable is for. Pickers list a variable by its name alone; rest the pointer on a picker with the variable chosen and the description shows as a tooltip.
 - **Keep across restarts** — the variable keeps its value when the player restarts from an ending; see [Keeping just some things across a restart](#keep-across-restarts).
+- **Keep when a snapshot is restored** — the variable keeps its value when a Restore Snapshot effect brings the variables back. Only matters in a story with [snapshots](#snapshots-survive).
 
 A name, starting value or description takes effect when you leave the field or press Enter. Every change applies at once and can be undone with Undo. The bin button on the right removes a variable from the list.
 
@@ -1497,7 +1499,11 @@ Click a beat's name and the window closes and takes you to that beat. *nowhere y
 
 **The Counters tab** shows counters in two groups:
 
-- **Story counters** — numbers that belong to the story and not to a character: a score, the days passed. There is nothing to set up. A story counter starts at 0 and exists as soon as a choice's effect or a Set Variable/Counter beat changes it, so this list fills itself as you write. Each counter has its **Set in** and **Tested in** beats.
+- **Story counters** — numbers that belong to the story and not to a character: a score, the days passed. There is nothing to set up: a story counter exists as soon as a choice's effect, a condition or a Set Variable/Counter beat uses it, so this list fills itself as you write. Each counter has its **Set in** and **Tested in** beats, and two settings of its own:
+  - **Starts at** — the value the counter has when the story begins, and again after an ending's Restart resets the counters. Leave it empty and the counter starts at 0. Type a number and leave the field (or press Enter). This saves you a Set Counter beat at the very start of the story.
+  - **Keep when a snapshot is restored** — for stories with [snapshots](#snapshots-survive).
+
+  A counter shows its starting value in text from the first beat: `${lives}` reads *5* (or *0*) before anything has changed it. A name that no beat uses as a counter stays as you typed it, so a misspelled `${lifes}` is easy to spot. (Before this, a story counter that nothing had changed yet showed as the raw `${name}`.)
 - **Characters' counters** — trust, health, courage: the numbers a character carries, grouped by character, each with its starting value and the beats that use it. You can't edit them here; their names, starting values and meters are set on the character. **Edit in Characters** opens the Characters window (see [Character Counters](#character-counters-stats)). A counter that [follows a character's feelings](#counter-binding) says so in place of **Set in**, because it isn't set directly: choices change the feeling it shows.
 
 ![Story Data ▸ Counters: no story counters yet, and the character Ada's counters: gold, which starts at 12, and trust, fear and spirits, which follow her feelings](images/112-story-data-counters.png)
@@ -1514,8 +1520,9 @@ Check something and go different directions based on the result. "If this, go he
 - Variable values (is `hasKey` true?)
 - Counter comparisons (is `gold > 100`?)
 - Inventory contents (does player have "Sword"?)
-- Timer status (is the countdown active?)
+- Timer time left (does the countdown have more than 30 seconds left?)
 - Fictional time (is it past midnight in the story?)
+- Whether the player has visited a beat
 - **Character affect** (added in v0.9.43): mood, emotion intensity, trait value, sentiment toward another character, goal status, or which variant of a character is currently active
 - **Location and sensors**: GPS proximity, indoor (beacon) proximity, or whether a device permission was granted
 
@@ -1533,7 +1540,7 @@ ELSE
 
 The full set of checks and their per-form fields is documented in [Condition Beats](#condition-beats) further down.
 
-> **Looking for "has the player visited beat X?"** It isn't in the Condition Type dropdown. Add it under **More conditions** (pick *visited beat*), or on a beat's [Requirements section](#condition-beats): open the Requirements panel, click **Add requirement**, and pick *Visited beat*.
+> **"Has the player visited beat X?"** Choose **Visited Beat** as the Condition Type and pick the beat. (It can also be added under **More conditions**, or as a [requirement](#condition-beats) on a beat.) In a story that restores [snapshots](#snapshots-memory), the check can also ask for a visit that was forgotten.
 
 ---
 
@@ -1872,6 +1879,7 @@ Track numeric values for each character:
    - **Colour** and the **eye** toggle — how it looks, and whether it's visible at all
    - **Show Level Meter** — tick this to unfold the display controls: a horizontal/vertical **Orientation**, and **Show Value** with a format: `75`, `75/100`, `75%`, or *words* (see [Words instead of numbers](#counter-bands))
    - **Keep across restarts** — next to *Show Value*: the counter keeps its value when the player restarts from an ending, instead of going back to *Initial* (see [Keeping just some things across a restart](#keep-across-restarts))
+   - **Keep when a snapshot is restored** — the counter keeps its value when a Restore Snapshot effect brings the counters back (see [What survives a restore](#snapshots-survive))
 
 Counters are **scoped to the character**, so two characters can each have a `trust` without colliding. To change one during play, use a **Set Variable/Counter** beat with **Owner** set to that character, or a **Change Counter** / **Set Counter** effect on a choice.
 
@@ -3501,7 +3509,7 @@ When previewing from a beat other than the start, ASAPS Modern intelligently ana
    - A badge indicates if the path includes typed input
 4. Select a preset to load that state; the preview restarts paused so you can look before you play
 
-**Every beat, feelings included.** Presets are found for every reachable beat, however deep in the story, and they carry the whole state a player would have — variables, counters, inventory, visited beats *and* characters' feelings (mood and sentiments), played through the story's real effects and conditions. Every way on that the flowchart draws is followed (every Free Layout button, a Set Timer's *time runs out* link, each QR code), and a choice hidden by its conditions is only taken where the player would see it. Items end up where the story put them: the player starts with the player's own items, in the right numbers, and items or counters that belong to another character go to that character. Random branches, AI conditions and location beats are explored on every side, and characters with randomly drawn variants are explored once per variant — likewise a [role](#roles) drawn at random is explored once per character, and paths that cast a role differently stay separate presets. A story that tests the built-in [playthrough](#keep-across-restarts) is explored as a first run and as a replay, so a returning player's state can show up as a preset of its own.
+**Every beat, feelings included.** Presets are found for every reachable beat, however deep in the story, and they carry the whole state a player would have — variables, counters, inventory, visited beats *and* characters' feelings (mood and sentiments), played through the story's real effects and conditions. Every way on that the flowchart draws is followed (every Free Layout button, a Set Timer's *time runs out* link, each QR code), and a choice hidden by its conditions is only taken where the player would see it. Items end up where the story put them: the player starts with the player's own items, in the right numbers, and items or counters that belong to another character go to that character. Random branches, AI conditions and location beats are explored on every side, and characters with randomly drawn variants are explored once per variant — likewise a [role](#roles) drawn at random is explored once per character, and paths that cast a role differently stay separate presets. A story that tests the built-in [playthrough](#keep-across-restarts) is explored as a first run and as a replay, so a returning player's state can show up as a preset of its own. In a story with [snapshots](#snapshots), a preset also carries what was saved on the way, so a Restore Snapshot further on finds it, and the beats that were visited and then forgotten.
 
 **Only the states that play differently.** A long story can reach a beat by hundreds of routes. The list is condensed: two paths become one preset when nothing ahead of this beat — no condition, choice guard, entry requirement or `${…}` text placeholder — would come out differently. What's left is the handful of states worth testing. The **↻** button in the menu header re-runs the analysis after you've edited the story.
 
@@ -3589,7 +3597,7 @@ This is the quickest way to test the edge cases — "what if trust is already at
 
 Click the **Debug** button in the header to open the **Debug Tools** window. It opens in a separate browser/desktop window so you can keep your story canvas visible while you investigate. The window has four tabs: **Problems**, **Reachability**, **Path Analysis** and **Story Logic**. It opens on **Problems** the first time, and after that on the tab you used last.
 
-Every tab works by playing your story the way players can: it follows every link the flowchart draws (every Free Layout button, a Set Timer's *time runs out* link, QR codes, requirement fallbacks, an end screen's Replay), only takes a choice when its conditions would show it, and keeps track of variables, counters, items, feelings and roles along the way. On a large story that takes a moment. The window stays usable and says how far it has got (*Playing through the story… Trying what players can do: 287 of 419 beats reached*). All four tabs read the same play-through, so they never disagree about what players can reach. Clicking a beat (or a path) in any tab highlights it in the main builder flowchart.
+Every tab works by playing your story the way players can: it follows every link the flowchart draws (every Free Layout button, a Set Timer's *time runs out* link, QR codes, requirement fallbacks, an end screen's Replay), only takes a choice when its conditions would show it, and keeps track of variables, counters, items, feelings and roles along the way. In a story with [snapshots](#snapshots) it saves and restores as the story does: a restore can take a value, an item or a visit away again, so a counter is no longer assumed only to grow, and the same choice is tried again in the state the restore leads to. On a large story that takes a moment. The window stays usable and says how far it has got (*Playing through the story… Trying what players can do: 287 of 419 beats reached*). All four tabs read the same play-through, so they never disagree about what players can reach. Clicking a beat (or a path) in any tab highlights it in the main builder flowchart.
 
 <a id="debug-problems"></a>
 ### Problems
@@ -3644,7 +3652,9 @@ These are the entries Problems can show beyond unreachable beats, dead ends, loo
 | **Meter never changes** (warning) | A counter shown on a character's HUD (eye on) that nothing in the story changes, so players watch it stay at its start value. Often the Player template's Health and Energy, or a story that changes [story-wide counters](#hud-contents) while the HUD shows the character's own. | Change it with an effect that picks this character's counter, or turn its eye off. |
 | **Sound or picture missing** (warning) | Beats use a sound or picture that is no longer among the project's assets: it was deleted, or lost when it was added. Players hear silence or see nothing there. Told once per missing file, with how many beats use it. (In the Properties panel, a beat whose sound is the missing one shows **Missing sound** in its **Background Sound** field.) | In the [Asset Manager](#replace-asset), choose what to use instead: every beat that used the lost file gets it at once. |
 | **Sound or picture lost** (warning) | An older version saved a sound or picture on this beat (often a button's click sound) only as a temporary link, which stopped working when the app was closed. Players hear or see nothing there. The message names the element. | Select the element in the Visual Editor and pick its sound or picture again. |
-| **Role** (warning) | A [role](#roles) problem: a role that doesn't exist, a character who isn't on a role's list, a role cast in two beats without *Can be recast later*, a role used before anything chooses who plays it, or an AI partner role with nothing to go on. | Add the role, tick the character, set a default, or tick *Can be recast later*. The message says which. |
+| **Role** (warning) | A [role](#roles) problem: a role that doesn't exist, a character who isn't on a role's list, a role cast in two beats without *Can be recast later*, a role used before anything chooses who plays it, a Restore Snapshot that brings back the roles and so undoes a casting made since the snapshot, or an AI partner role with nothing to go on. | Add the role, tick the character, set a default, tick *Can be recast later*, or leave *Roles* out of the restore. The message says which. |
+| **Snapshot never saved** (warning) | A Restore Snapshot names a snapshot that no Save Snapshot in the story saves, so the restore does nothing. Usually the two names are spelled differently. | Pick the name from the list in the Restore Snapshot effect, or add the Save Snapshot. See [Snapshots](#snapshots). |
+| **Nothing is ever forgotten** (note) | A visited-beat check asks for a *forgotten* visit (or *remembered or not*), but no Restore Snapshot in the story brings back *What the story remembers*, so nothing is ever forgotten and the check behaves like a plain one, or is never true. | Add the restore, tick *What the story remembers* on it, or set the check back to *as remembered*. |
 
 These are advice only: nothing changes at runtime. The checks explore the same routes players can take, including a replay when your story tests the built-in [playthrough](#keep-across-restarts). In Path Analysis's **Tree** view, a small warning triangle marks the branch that contains a beat with a warning; hover over it for the same explanation.
 
@@ -3698,7 +3708,7 @@ Path Analysis follows whole paths, one by one, so it runs its own search the fir
 
 **Replay.** Once the story is explored, Path Analysis also follows an end screen's Replay button, with whatever its [reset options](#keep-across-restarts) leave. Replay paths are kept apart from single playthroughs, so they don't inflate the counts: Forward adds a line such as *+12 paths after an end screen's Replay*, and the Tree's header says how many beats appear *only after an end screen's Replay* (hover over it for their names).
 
-In **Tree** mode the same labels mark where a branch stops. Each choice in the tree also says what it does: variables it sets (*brave = true*), items it takes away (*−lantern*), feelings it changes (*Tomas trust → player +0.3*) and who it casts in a role (*@confidant = Ingrid*). Conditions on feelings read as words too, for example *@confidant trust → player >= 0.5*. A warning triangle marks a branch with a [warning](#story-warnings) on it.
+In **Tree** mode the same labels mark where a branch stops. Each choice in the tree also says what it does: variables it sets (*brave = true*), items it takes away (*−lantern*), feelings it changes (*Tomas trust → player +0.3*) and who it casts in a role (*@confidant = Ingrid*). Conditions on feelings read as words too, for example *@confidant trust → player >= 0.5*. A warning triangle marks a branch with a [warning](#story-warnings) on it. A step that restores a snapshot says so (*restores a saved state*) and shows what went away again.
 
 **Backward** lists the beats worth asking about: **Endings**, **Dead ends** (the story stops here), **Stuck in a loop** (the player can never get out) and **End screens no way of playing reaches**. To ask about any other beat, type its name in *Find any beat by name…*. Pick one to see how many paths lead there, the fewest steps it takes, the beats every path must visit, and each path with the state it needs.
 
@@ -3709,7 +3719,7 @@ In **Tree** mode the same labels mark where a branch stops. Each choice in the t
 
 Story Logic looks for places where your text might not hold for every player. It works from the same play-through as the other tabs, so it knows the states players actually arrive in. The summary at the top counts **Different states** (and, with AI on, **AI findings**); click a figure to jump to its section.
 
-- **Beats reached in different states**: beats that the way you take reaches in different states: with or without an item, a variable set or not, someone's trust higher or lower, a different character in a role. Each one gets a card with how many states players arrive in; expand it to see what differs, in words (*with or without notebook*, *Tomas's trust → player 0 to 0.9*, *@confidant: Ingrid / Tomas*), the beat's text, and its ways in (click a beat name to highlight it on the flowchart). Differences the story starts with, such as a variant drawn at random, don't count. A beat reached from several places, always in the same state, isn't listed: its text holds for everyone. A beat no way of playing reaches is listed when more than one beat links to it, and its card counts *ways in* instead of states.
+- **Beats reached in different states**: beats that the way you take reaches in different states: with or without an item, a variable set or not, someone's trust higher or lower, a different character in a role. Each one gets a card with how many states players arrive in; expand it to see what differs, in words (*with or without notebook*, *Tomas's trust → player 0 to 0.9*, *@confidant: Ingrid / Tomas*), the beat's text, and its ways in (click a beat name to highlight it on the flowchart). Differences the story starts with, such as a variant drawn at random, don't count. A beat reached from several places, always in the same state, isn't listed: its text holds for everyone. A beat no way of playing reaches is listed when more than one beat links to it, and its card counts *ways in* instead of states. Two arrivals can also differ only in what a [snapshot](#snapshots) saved on the way (*in the snapshot "morning", door: closed / open*): alike now, different after the next restore.
 - **Text that assumes something** (listed in [Problems](#debug-problems) as *Text assumes something*): text that assumes something the player may not have ("with the key", "the evidence you gathered…") is checked against every state players arrive in. If all of them hold something named like it (an item *Brass key*, a variable *hasKey*, a counter *clues* above 0), there's nothing to report. If only some do, you get a warning (*1 of the 2 states players arrive in hold nothing named like "key"*); if none do, a note, since the story may track it under another name. For a beat no way of playing reaches, the check falls back to the links: it looks for a check on the way in (a Condition beat, a choice that only shows under conditions, or a requirement with a fallback; a requirement without a fallback doesn't stop anyone, the beat plays anyway).
 
 This keyword check reads your text for familiar phrases, so it can miss an assumption worded differently, or flag one the story keeps under another name. Treat what it finds as places worth a second look. For a closer reading, ask an AI.
@@ -4104,8 +4114,9 @@ The Condition Type dropdown groups the available checks into two families:
 - **Variable** — true/false flags (`hasKey`, `metWizard`), numbers or text. Operators: **Equals**, **Not Equal**, **Contains** (text contains a word or phrase, ignoring upper/lower case — `playerName` contains `ann`), **Exists** (the variable has any value) and **Does Not Exist** (it is unset or empty). A variable declared true/false gets a **true / false** picker for the value — see [True/false and numbers stay what they are](#typed-variables)
 - **Counter** / **Counter Compare** — numeric comparisons (`gold > 50`, `reputation == respect`)
 - **Inventory** — whether a character holds a named item, or how many copies
-- **Timer** — whether a named timer has expired or has time left
+- **Timer** — the seconds a named Set Timer countdown has left: more than, less than or exactly a value, or **Timer Expired**: the countdown was started and has run out. A timer that has run out, or was never started, has 0 left; only one that was started counts as expired
 - **Fictional Time** — compare the in-world clock to a target year/month/day/hour/minute
+- **Visited Beat** — whether the player has been to a beat you pick. In a story that restores [snapshots](#snapshots-memory), it can also ask for a visit that was forgotten
 
 **Character affect** (added in v0.9.43, exposed under the *Character affect* optgroup):
 - **Mood (axis ≷ value)** — branch on a character's valence or arousal, e.g. *"Alex's valence ≥ +0.3"*
@@ -4513,6 +4524,97 @@ Switching to a theme without pictures stops using them; the files stay in Assets
 - Other projects keep their own copies, so they still look the same.
 
 Deleting can't be undone; to use the theme again, import it again. Deleting happens right away, without **Save Settings**.
+
+<a id="snapshots"></a>
+## Snapshots: Time Loops, Rewinds and Memory Loss
+
+Some stories take things back. The day starts over, a character wakes with no memory of last night, a "what if" turns out to be a daydream. A **snapshot** does this: one effect saves the state of the story under a name, and another brings it back, all of it or the parts you choose.
+
+You only need snapshots for stories like these. An ordinary story never saves or restores anything.
+
+To see one working before you build your own, open the template **The Noon Bell — a time loop** (**+ New** ▸ **Start from a template**, see [Templates](#templates)) and play it twice round.
+
+### The two effects
+
+Both are effects, so they go wherever effects go: on a choice, on a beat's link (*When the player continues*), on a dialog line, on a random branch. Click **Add Effect** and choose one from the list.
+
+- **Save Snapshot** keeps the story's state under a name you give it (pick an existing name, or **+ New...** to type one). Saving under the same name again replaces what was there.
+- **Restore Snapshot** brings a saved state back. Pick the name; the list offers the names your story saves.
+
+A snapshot holds:
+
+| Part | What it covers |
+|---|---|
+| **Variables** | the story's variables |
+| **Counters** | story counters and the characters' counters |
+| **Items** | the player's and the characters' inventories |
+| **Characters** | each character's feelings, mood, goals and active variant |
+| **Roles** | who plays each [role](#roles) |
+| **Story clock** | the fictional time |
+| **Timers** | Set Timer countdowns, with the time they had left |
+| **What the story remembers** | which beats were visited and which choices taken, and conversations |
+
+![A link's effects: Restore Snapshot "morning", with Everything unticked and the parts to bring back chosen](images/119-restore-snapshot.png)
+*Restore Snapshot with **Everything** unticked: this one brings back the variables, counters, items and what the story remembers, and leaves the characters, roles, clock and timers as they are.*
+
+**Everything, or some of it.** Restore Snapshot starts with **Everything** ticked. Untick it and the parts appear, each with its own tick box, all ticked to begin with: untick what should stay as it is now. (The last ticked part can't be unticked; a restore always brings something back.) An amnesia scene might bring back only *What the story remembers* and *Characters*, so the player forgets the evening but keeps what is in their pockets.
+
+**One character only.** While *Characters* is among the parts (or **Everything** is ticked), **Characters:** lets you pick one of them instead of *all of them*. Only that character's feelings and variant go back; everyone else stays as they are now. This is how a personality snaps back while the world goes on. (Counters and items are not limited by this choice.)
+
+**Three things to know:**
+
+- **A restore doesn't move the player.** It changes the state, and the story goes on along the link or choice the effect sits on. For a loop, put the restore on the link that leads back to the top.
+- **Effects run from top to bottom.** An effect above the restore is undone by it (unless what it changed is marked to survive, below); an effect below it happens after the rewind.
+- **Save before the things the loop should undo.** A good place is the link into the loop's first beat.
+
+Restoring a name that nothing has saved does nothing. The Problems tab tells you when your story has such a restore, which is usually a misspelled name.
+
+<a id="snapshots-survive"></a>
+### What survives a restore
+
+A loop where every lap is the same can never end. Something has to come through the rewind: the number of laps, the code the player read on the wall. Mark it:
+
+- **A variable**: [Story Data](#story-data) ▸ Variables ▸ **Keep when a snapshot is restored**.
+- **A story counter**: Story Data ▸ Counters ▸ **Keep when a snapshot is restored**, under the counter's name.
+- **A character's counter**: in the Character Editor's Counters tab, **Keep when a snapshot is restored**, next to *Keep across restarts*.
+
+A marked variable or counter keeps the value it has at the moment of the restore. Everything else in that part goes back. The built-in `${playthrough}` is never rewound.
+
+This is a different mark from *Keep across restarts*, which is about an ending's Restart button. Tick both if a value should survive both.
+
+<a id="snapshots-memory"></a>
+### Déjà vu: what happened and what is remembered
+
+When a restore brings back *What the story remembers*, the visits and choices made since the snapshot are forgotten: a "visited" check on one of those beats is false again, and a choice that was taken looks fresh. That is what you want for a rewind.
+
+But they did happen, and the story keeps that second record too. A **visited beat** check can ask which record counts. In a story with a restore that forgets, the check gets one more field:
+
+- **as remembered** (the default): true if the story remembers the visit.
+- **remembered or not**: true if the visit ever happened.
+- **forgotten**: true only if it happened and is no longer remembered. This is the déjà-vu check: *"You have the feeling you have walked this corridor before."*
+
+The field appears on visited checks in a choice's conditions, in a beat's Requirements, and in a Condition Check (choose **Visited Beat** as the Condition Type). You won't see it in a story that never forgets anything.
+
+Conversations are forgotten in the same way: after the restore, a later conversation no longer carries over what was said since the snapshot. The player's own message history still shows it, because the player was there.
+
+### A time loop, step by step
+
+1. **Title** links to **Wake**. On that link: *Save Snapshot* `morning`.
+2. **Wake** ("08:00. Loops so far: ${loops}.") leads to a Condition Check: *Visited Beat* **Corridor**, *forgotten*. True goes to a short "you have walked that corridor before" beat, false straight on. Both arrive at **The lab**.
+3. **The lab** is a Multi Choice: *Open the door* (sets `door` to `open`, leads to **Corridor**), *Wait* (leads to **Boom**), and *Enter the code* (leads to the ending), shown only if `knowsCode` is true.
+4. **Corridor** shows the code on the wall and leads to **Boom**.
+5. **Boom** links back to **Wake**. On that link, in this order: *Change Counter* `loops` +1, *Set Variable* `knowsCode` = true, *Restore Snapshot* `morning`.
+6. In Story Data, tick **Keep when a snapshot is restored** for `knowsCode` and for `loops`.
+
+On the first lap the door opens, the player reads the code, and the lab explodes. The restore closes the door again and forgets the corridor, but `loops` and `knowsCode` come through. On the second lap the Condition Check finds the forgotten visit, and *Enter the code* is on offer.
+
+### Timers, saved games and the debug tools
+
+- **Timers.** A snapshot holds the Set Timer countdowns that were running, with the time each had left. Restoring *Timers* puts them back to that time and stops any timer started since. "You have two minutes; fail, and you are back at the same running clock" works by starting the timer inside the loop and saving after it starts. A beat's own countdown bar (its *Countdown To Beat*) is not part of a snapshot.
+- **Saved games.** A saved game holds the snapshots too, so a player who saves in the middle of a loop and loads later can still be rewound.
+- **Debug tools.** Reachability, Path Analysis, Story Logic and the Preview's *Start as if…* play saves and restores the way the story does, including the parts, the survive marks and the one-character limit. See [Debug Tools](#debug-tools).
+
+---
 
 ## Timers, Countdowns & Fictional Time
 
@@ -5045,7 +5147,7 @@ Quick reference for all beat types.
 |------|---------|--------------|
 | Set Variable/Counter | Change state | variable name, value (true/false, or `=`-prefixed arithmetic expression), counter operations, or fictional time |
 | Set GPS Location | Write a named GPS point set into story state | mode (capture / explicit / scatter / preset), point set name, point radius (m), lat/lng, fallback lat/lng, scatter: count + radius + center source + placement (uniform / walkable via OpenStreetMap), preset: map point curator |
-| Condition Check | Branching | condition type (counter, counterCompare, timer, inventory, variable, fictionalTime, mood, emotion, trait, sentiment, goal, characterVariant, roleHolder, gpsProximity, indoorProximity, permissionGranted), per-type fields, true target, false target; optional **More conditions** with **all (AND)** / **any (OR)**. (Per-beat *Requirements* — see [Per-Beat Requirements](#condition-beats) — additionally support a `visitedBeat` check.) |
+| Condition Check | Branching | condition type (counter, counterCompare, timer, inventory, variable, fictionalTime, visitedBeat, mood, emotion, trait, sentiment, goal, characterVariant, roleHolder, gpsProximity, indoorProximity, permissionGranted), per-type fields, true target, false target; optional **More conditions** with **all (AND)** / **any (OR)**. (Per-beat *Requirements* — see [Per-Beat Requirements](#condition-beats) — offer the `visitedBeat` check too.) |
 | Random Target | Randomization | branches, each with target, weight (0 = never; % of playthroughs shown) and optional effects that run when that branch is drawn |
 | Set Timer | Timed events | timer name, duration, expiration target |
 | Inventory Management | Item management | action (add/remove/transfer), item (picked from the items the story knows, or + New item...; a near-duplicate name gets a hint), quantity, character, item picture |

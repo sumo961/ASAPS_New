@@ -5,13 +5,15 @@ for detailed release notes (including file-level changes and the *why* behind
 decisions) see [`Progress.md`](Progress.md). For the latest published build,
 visit the [GitHub Releases page](https://github.com/sumo961/ASAPS_New/releases).
 
-Current release: **v0.9.168**. This is a **beta**: core functionality works,
+Current release: **v0.9.169**. This is a **beta**: core functionality works,
 and new releases arrive often. The release summaries below cover v0.9.88
 onward, newest first. Below them are an archived feature table and deep-dives
 for the releases up to v0.9.89. Detailed notes for every release are in
 [`Progress.md`](Progress.md).
 
 ## Release Summaries
+
+**v0.9.168 was the natural conversation release**: it made AI conversations sound like talk and end when they should. The character's replies are now short by default, one to three sentences and one question at a time, where an AI left to itself often answered in several paragraphs. A new **Reply Length** setting on AI Conversation and AI Dialog Tree lets you choose Short, Medium or No limit; conversations you made earlier use Short too. A conversation whose directions build on each other through variables ("the order is complete", then "the order is confirmed") could keep going without ever reaching its exit; that is fixed. A direction's variable guard can now be turned around with **Is NOT**, for a direction that should apply only until something has happened. And a direction that ends the conversation waits for the player's next message when it has only just been unlocked, so the character gets to ask "did I get that right?" before the story moves on.
 
 **v0.9.167 was the kept pictures release**: it fixed how pictures and sounds survive when projects are passed around as files. Opening a newer copy of a project beside an earlier one no longer leaves beats without their background pictures and sounds: since v0.9.118 the pictures came in under new names while those beats kept the old ones. A project could also open with none of its pictures and sounds listed when a project deleted earlier had used the same ones; that is fixed, and deleting a project now clears its list entries. And a beat whose sound is gone says "Missing sound" in the Properties panel, with a link to the Asset Manager, where one choice puts a sound back on every beat that used the lost one. If you were affected: your pictures are still in the project; the Asset Manager lists what is no longer linked.
 

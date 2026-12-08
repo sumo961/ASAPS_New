@@ -1,9 +1,9 @@
 # ASAPS Modern - Progress Log
 
-## Unreleased (since v0.9.168, 2026-12-03)
+## 2026-12-09: The time loop release: snapshots, story counters that start where you say, The Noon Bell template (v0.9.169)
 
 ### Overview
-User Guide pictures for the AI Conversation beat, asked for after the v0.9.168 audit.
+Stories can take things back: Save Snapshot and Restore Snapshot keep the story state under a name and bring it back whole or in parts, with marks for what survives and two records of what happened (remembered and actual). The debug tools, editors, AI guidance and User Guide follow. Story counters get a starting value (Story Data ▸ Counters ▸ Starts at), and an untouched counter shows its start in text instead of the raw placeholder. Timer conditions work and timers report the time left. New gallery template: The Noon Bell, a time loop. Variable pickers show the name alone. Also the User Guide pictures for AI Conversation asked for after v0.9.168.
 
 ### User Guide: AI Conversation pictures (author's request, 2026-12-03)
 - `55-aiconversation-presentation.png` retaken: it showed a v0.9.84 header and the old "NPC Personality" label. Now v0.9.168.231, with "In this scene" and today's header.
@@ -13,6 +13,112 @@ User Guide pictures for the AI Conversation beat, asked for after the v0.9.168 a
 - Describes the app as released; nothing waits for a release.
 
 **Files modified:** `docs/USER_GUIDE.md`, `docs/images/55-aiconversation-presentation.png`, `docs/images/117-aiconversation-direction-guard.png`, `docs/images/118-aiconversation-reply-length.png`
+
+### Snapshots: save and restore the story state (2026-12-08)
+Asked for by the author for time-loop and time-paradox stories. Engine, debug tools, Properties panel, AI guidance and User Guide are done and tested; see "Still to do" for what a release still needs.
+
+- **Two effects.** `saveSnapshot {target: name}` keeps the whole story state under a name (the same name again replaces it). `restoreSnapshot {target: name, parts?, character?}` brings it back, whole or in parts: variables, counters, items, characters, roles, clock, timers, experience. Neither moves the player; where the story goes next stays a link.
+- **Exceptions.** A variable or counter marked `keepOnRestore` keeps its current value through a restore (what the time traveller still knows). A variable carries the mark in `settings.variables[]`, a character's counter on the character. Story-wide counters had nowhere to carry it, so there is a new `settings.counters[]` (`{ name, keepOnRestore }`); a story counter still needs no declaration, an entry only holds marks.
+- **Two histories.** The existing visited beats, visited choices, beat history and choice history are what the story *remembers*; the `experience` part rewinds them, and conditions and AI beats keep reading them unchanged. New `actualHistory` and `actualChoiceHistory` record what really happened and are never rewound. Every restore is recorded (`getSnapshotRestores`, and a `state-change` line in the session timeline).
+- **Déjà vu.** The `visitedBeat` condition takes `memory: 'experienced' | 'actual' | 'forgotten'`; `forgotten` is true for a beat that was entered but that a restore took out of memory.
+- **Timers.** A snapshot holds each running story timer's (Set Timer) remaining time, length and target. Restoring the `timers` part resumes them from there and stops story timers that were not running at the snapshot. `TimerManager.startTimer` takes the original length so a progress bar resumes where it was. **A beat's own auto-advance countdown is left out on purpose:** it runs in the same timer manager as `defaultTarget_<beat>`, and the first version captured it, so a restore could have brought back the countdown of a beat the player had left and jumped them out of nowhere. Found when checking the other timer kinds; fixed and tested.
+- **Save games.** `serialize` / `loadFromSerialized` carry snapshots, both histories and the restore record. A save from before this loads with the actual record equal to the remembered one.
+- **Conversations.** The played conversations have a remembered copy too (`getRememberedConversations`), rewound with `experience`; the message history keeps reading everything the player read (`getConversations`). The first version left this out on the wrong belief that nothing on the story side reads conversations: `dialogExchange.lineCarriedOver` does (the line an inner voice answers to), and now reads the remembered copy.
+- **Tripwires followed:** the schema's effect list, condition fields and descriptions; the Co-Designer's effect vocabulary (it crashed on an unknown effect type until described); labels in the effects editor so the two effects can be picked, with the name in the target field. The parts and character fields have no editor yet.
+- **Debug tools (2026-12-08).** A restore breaks what they took for granted: a counter can go down, a flag can go back to unset, an item can vanish, a visited beat can be forgotten. A survey of the analysis code listed every place this would make a tool claim something false; fixed:
+  - **Path simulator** plays both effects as the engine does (parts, survive marks, the character limit; clock and timers it never followed). Snapshots are kept only for names some beat restores.
+  - **"Same state" keys.** Two arrivals alike now but with different saved states were merged, and the lap after a restore was cut as a cycle. The keys now hold what the gates ahead would read in each saved state, and a separate fact for "really happened".
+  - **Counter ranges.** A restore looked like "no change" to the range probe, so a gate behind it could be called certainly unreachable. A restore of counters now leaves every counter not marked to survive at "any value"; the same for tracked variables, items and visits. Memory checks are not ruled on.
+  - **Path search** opens taken choices again after a restore, once per situation the restore leads to, so a loop that restores on every lap still ends.
+  - **Replays** drop snapshots only on a full reset, as the engine does; a Restart that clears the visit record and keeps the history leaves those beats "happened but forgotten".
+  - **"Start as if…" presets** carry the saved snapshots and the forgotten beats, the Preview loads them (`StoryContext.loadPresetSnapshots`), and presets that differ only in them are no longer merged. A preset snapshot knows nothing of timers or the clock, so a restore from one leaves both alone.
+  - **Path tree** marks a restoring step ("restores a saved state") and shows a variable or counter that went away; the hub view no longer adds such a step's numbers up as if they were amounts.
+  - **Story Logic** no longer trusts a gate further back across a beat that restores.
+  - **Two new Story Warnings:** a restore of a name no beat saves, and a "forgotten" / "really happened" check in a story where nothing is ever forgotten.
+  - **Labels** for the memory check in reachability, path tree, warnings, Check with AI's script and the Co-Designer's summaries.
+  - **Condition beat** dropped the `memory` option when it rebuilt its condition, so the déjà-vu check could not work from a Condition beat at all. Found by the simulator tests; the beat now keeps it.
+  - **Role warnings** count a restore of roles: where the links allow save, then cast, then restore, the restoring beat is named as undoing the casting (unless the role can be recast), and a beat that reads the role after it, uncast again, is named too. Nothing is said when the restore leaves roles out, the snapshot has another name, or the role was cast before the save.
+  - **"What differs between arrivals"** (Story Logic, hubs) names snapshots: `in the snapshot "top", x: a / b`, or `with or without the snapshot "top"`.
+
+- **Properties panel (2026-12-08).**
+  - *Save Snapshot* / *Restore Snapshot* in the effects editor: the name is picked from the names the story uses (or typed new); Restore has **Everything**, or a tick box per part, and, while Characters is among them, a one-character limit. The last ticked part cannot be unticked (no parts would mean everything). The flowchart's one-line effect summary names both effects.
+  - **Keep when a snapshot is restored** tick boxes: Story Data ▸ Variables, Story Data ▸ Counters (story counters, stored in the new `settings.counters`), and a character's counter in the Character Editor.
+  - **Visited Beat** is now a Condition Type of the Condition Check (it was only under More conditions). All three visited-beat editors (choice conditions, Requirements, Condition Check) get the memory field (*as remembered / remembered or not / forgotten*), shown only in a story with a restore that forgets, or on a check that already carries one.
+- **HUDs after a restore.** The Preview and the exported player repaint counters, mood pads and the countdown meter on `snapshotRestored`, and take a timer the restore stopped off the timer HUD.
+- **AI generation.** A "Snapshots" section in the story-generation prompt, a paragraph in the Co-Designer's prompt, `keepOnRestore` in the MCP server's schema for variables and character counters, and story-counter settings for a generated story (see the next section; carried through the three hops of the desktop inject route, which whitelist fields). A generated story no longer inherits the open project's story-counter marks. `defineVariable` proposals and generated variables carry `keepOnRestore`.
+- **User Guide.** New section "Snapshots: Time Loops, Rewinds and Memory Loss" with a worked loop and one picture (`119-restore-snapshot.png`); additions in Story Data, Character Counters, Condition Beat and the Debug section (two warning rows, the Role row, presets, Story Logic, the Tree). The version line is left for the release commit.
+- **Played end to end (2026-12-08)** with a throwaway eight-beat loop story in an isolated browser context: in the Preview Window and as a one-file export at 900×620 (AI and read-aloud off). Two laps: the door variable, the evidence counter and the keycard go back, `loops` and `knowsCode` survive, the forgotten-visit check fires on each later lap, the code choice appears, the ending is reached. The Debug window finds all 8 beats reachable and 10 paths to the ending, which is reachable only through a restore with a kept variable.
+- **Raw placeholder for an untouched counter:** found here, fixed below ("Story counters: a starting value").
+
+Release checks for this feature: see "Release checks on the candidate" below.
+
+**Tests:** `packages/core/tests/engine/Snapshots.test.ts` (24), `packages/core/tests/analysis/SnapshotSimulation.test.ts` (18; three of them fail with the soundness fixes switched off), `packages/builder/src/services/__tests__/presetSnapshots.test.ts` (4), 5 added to `roleFindings.test.ts`, 2 to `arrivalStates.test.ts`, `packages/core/tests/normalize/snapshotFields.test.ts` (1), `packages/builder/src/editors/__tests__/snapshotFields.test.tsx` (11), 1 added to `applyGeneratedStory.test.ts`. Suites: core 3327, renderer 860, builder 3453, player 10, MCP server 29 pass; lint 0 errors.
+
+**Files modified:** `packages/core/src/engine/StoryContext.ts`, `packages/core/src/engine/TimerManager.ts`, `packages/core/src/types/index.ts`, `beat-definitions/core-beats.json`, `packages/builder/src/utils/wiringVocabulary.ts`, `packages/builder/src/editors/ChoiceEffectsEditor.tsx`, `packages/core/src/beats/dialogExchange.ts`, `packages/builder/src/storage/types.ts`, `packages/core/tests/engine/Snapshots.test.ts`, `packages/core/src/beats/ConditionBeat.ts`, `packages/core/src/analysis/StateSimulationAnalyzer.ts`, `StoryWarnings.ts`, `PathTree.ts`, `ReachabilityAnalyzer.ts`, `roleFindings.ts`, `arrivalStates.ts`, `analysis/index.ts`, `packages/builder/src/services/PathBasedPresetGenerator.ts`, `storyLogicReview.ts`, `packages/builder/src/pages/PreviewWindow.tsx`, `packages/builder/src/components/debug/PathTreeView.tsx`, `storyWarningLabels.ts`, `packages/builder/src/utils/storyLogicValidator.ts`, `conditionSummary.ts`, `packages/builder/src/editors/ChoiceEffectsEditor.tsx`, `ChoiceConditionsEditor.tsx`, `RequirementsEditor.tsx`, `VisitedMemorySelect.tsx` (new), `summarizeChoiceEffects.ts`, `packages/builder/src/utils/snapshotUse.ts` (new), `packages/builder/src/contexts/SnapshotNamesContext.tsx` (new), `packages/builder/src/components/Inspector.tsx`, `storyData/StoryDataWindow.tsx`, `storyData/VariablesPanel.tsx`, `characters/CharacterEditor.tsx`, `packages/builder/src/App.tsx`, `packages/builder/src/types/character.ts`, `packages/builder/src/utils/applyGeneratedStory.ts`, `generatedVariables.ts`, `applyChangeProposals.ts`, `packages/builder/src/components/ai/codesigner/systemPrompt.ts`, `proposalParsing.ts`, `types.ts`, `packages/builder/src/services/prompts/storyGenerationEnhanced.ts`, `packages/builder/src/api/server.ts`, `apps/builder-desktop/src/main/api-server.ts`, `mcp-server-desktop/src/index.ts`, `packages/player-web/src/WebPlayer.tsx`, `packages/builder/public/player-web.js` (rebuilt), `docs/USER_GUIDE.md`, `docs/images/119-restore-snapshot.png`, the new test files
+
+### Story counters: a starting value, and 0 in text (2026-12-08)
+Asked by the author after the loop test: "what about a counter that starts at e.g. 5?" A story counter had no place to say where it starts (only a Set Counter beat at the beginning), and one that nothing had changed yet read 0 in a condition but showed as the raw `${name}` in text. A loop made that visible: "Evidence: 1" became "Evidence: ${evidence}" after the rewind.
+
+- **Starts at.** Story Data ▸ Counters has a **Starts at** field on every story counter, beside the snapshot mark (`settings.counters[].initialValue`). The engine seeds it at story start, on a full reset and on a reset of the counters (`StoryContext.seedStoryCounters`); it never overwrites a value already there, and a name one character owns stays that character's counter. A saved game keeps its saved value.
+- **Text.** `${name}` for a counter nothing has changed yet shows its start (0 without one), as conditions read it (`StoryContext.counterForText`, used by `Beat.processText`). This applies to a counter some beat uses (`utils/storyCounters.ts`: effects, conditions, Set Counter beats, Condition Checks, inputs) or that Story Data lists; any other name stays as written, so a misspelled placeholder still stands out. **Behaviour change:** stories that showed a raw `${counter}` until its first change now show 0.
+- **Reset events** report the starting value, not 0.
+- **Debug tools.** The path simulator starts a story counter where the story does (a gate the start meets is open; tested both ways), and Story Warnings count a start as "set". Presets and reachability follow from the simulator.
+- **Story Data** also lists a counter that only has a note (a start or a mark left by a renamed counter), so it can be cleared. An entry that says nothing is dropped.
+- **AI.** Generated stories take a top-level `storyCounters: [{ name, initialValue?, keepOnRestore? }]` (this replaces the `keptCounters` list added earlier the same day, before any release); the generation prompt has a "Story Counters: Starting Values" section; the MCP server's schema and the three hops of the desktop inject route carry the field. The Co-Designer's digest notes "starts at N" and the snapshot marks; its prompt says it cannot set the field.
+- **Checked in the app** with the throwaway loop story: Evidence given Starts at 5 through the field; the Preview shows "Loops so far: 0. Evidence: 5", 6 after the door, 5 again after the rewind.
+
+**Tests:** `packages/core/tests/engine/StoryCounterStart.test.ts` (11), 4 added to `StoryDataWindow.test.tsx`, 1 to `storyDigest.test.ts`; `applyGeneratedStory.test.ts`, `coDesignerStoryState.test.ts` and core's `normalize/snapshotFields.test.ts` updated. Suites: core 3338, renderer 860, builder 3458 pass.
+
+**Files modified:** `packages/core/src/engine/StoryContext.ts`, `packages/core/src/beats/Beat.ts`, `packages/core/src/utils/storyCounters.ts` (new), `packages/core/src/utils/index.ts`, `packages/core/src/analysis/StateSimulationAnalyzer.ts`, `StoryWarnings.ts`, `packages/builder/src/components/storyData/StoryDataWindow.tsx`, `packages/builder/src/storage/types.ts`, `packages/builder/src/utils/generatedVariables.ts`, `applyGeneratedStory.ts`, `storyDigest.ts`, `packages/builder/src/App.tsx`, `packages/builder/src/components/debug/StoryLogicAISection.tsx`, `packages/builder/src/components/ai/codesigner/systemPrompt.ts`, `packages/builder/src/services/prompts/storyGenerationEnhanced.ts`, `packages/builder/src/api/server.ts`, `apps/builder-desktop/src/main/api-server.ts`, `mcp-server-desktop/src/index.ts`, `packages/builder/public/player-web.js` (rebuilt), `docs/USER_GUIDE.md`, the tests above
+
+### Template: The Noon Bell, a time loop (2026-12-08)
+The snapshot work had no story an author could open. New gallery template (14 beats, text only, Dark Cinematic look, no AI): a lighthouse morning that starts over when the noon bell rings.
+
+- **What it shows.** Save Snapshot on the title's link, Restore Snapshot on the *Noon* link. `matches` starts at 3 and is rewound; `morning` starts at 1 and is kept; `knowsCombination` and `knowsWinding` are kept variables. A Condition Check with "visited, forgotten" brings up a déjà vu line. The hub dims visited choices and is clear again after the rewind.
+- **Why it needs the loop.** Cellar (1 match), lamp room (1) and the tower stair (2) cost 4; the box holds 3. The first morning cannot end the story (pinned by a test).
+- **Checked in the app** (isolated tab, from the gallery): Story Data shows both starts and the marks; played two mornings to the ending ("It took you 2 mornings") and a Restart (Morning 1, 3 matches, no déjà vu, tower lock unknown again). Debug: no problems, 14 of 14 beats reachable, the ending found.
+- User Guide: listed with the templates and pointed to from the Snapshots section.
+
+**Tests:** 5 added to `bundledTemplates.test.ts`.
+
+**Files modified:** `packages/builder/public/templates/noon-bell.asapst` (new), `src/noon-bell.project.json` (new), `index.json`, `packages/builder/src/utils/__tests__/bundledTemplates.test.ts`, `docs/USER_GUIDE.md`
+
+### Variable pickers show the name alone (2026-12-08)
+Seen by the author in the new template: a choice's "Show only if…" row listed the variable as `knowsCombination (The player has read the tower lock's numbers in …)`, which read as one very long name and ran under the operator and value fields. The description was appended in brackets wherever a variable is picked.
+
+- The pickers now list the name alone; the description is the tooltip of the option and of the closed picker (`SmartNameDropdown` option `description`). Changed in choice conditions, choice effects, the Properties panel's two Variable Name pickers and the numeric/text option lists of `useAvailableCountersAndVariables`.
+- The picker no longer grows wider than its row (`max-w-full`).
+
+**Tests:** 1 added to `snapshotFields.test.tsx`; `useAvailableCountersAndVariables.test.ts` updated.
+
+**Files modified:** `packages/builder/src/editors/SmartNameDropdown.tsx`, `ChoiceConditionsEditor.tsx`, `ChoiceEffectsEditor.tsx`, `packages/builder/src/components/Inspector.tsx`, `packages/builder/src/hooks/useAvailableCountersAndVariables.ts`, the tests above
+
+### Release checks on the candidate (2026-12-09)
+Run on the working tree before the release commit, in isolated browser tabs against the dev server.
+- **Meters after a restore.** A throwaway copy of the Counters template with a snapshot saved at the title and restored after the choice: Gold 12 → 7 → 12, Trust "neutral" → "trusting" → "neutral", Spirits 10 → 25 → 10 on the on-screen meters. The repaint on `snapshotRestored` had only been type-checked before.
+- **Device sizes.** The Noon Bell's hub (the screen with the most choices) at Fit window, Desktop, Tablet landscape and portrait, Phone landscape and portrait: stage inside the visible pane, every choice inside the stage, no overlaps, no clipped labels, the question clear of the choices. Phone landscape scrolls its text and choices (four choices at 360 px high), as expected. With the project switched to Fixed canvas the numbers are the same: the template's beats are not hand-placed, so both modes lay them out the same way. A hand-placed beat was not part of this check; nothing in this release changes how one is drawn.
+- **Export.** The Noon Bell as one HTML file (AI off, read-aloud off, no key in the file), opened at 900×620: two mornings, the wrong ending of a lap (pulling the rope), the real ending, a Restart back to Morning 1. All buttons on screen.
+- **Picker.** The "Show only if…" row of the template's third choice shows `knowsCombination` alone, 133 px wide, with the description as tooltip.
+- **Suites.** Core 3339, renderer 860, builder 3466, MCP server 29 pass; lint 0 errors; builder type check clean.
+- **Not done:** no real AI model was asked to generate a snapshot story (costs credit; the guidance and the import path are covered by tests only). The desktop app's inject route was not exercised. A stand-alone `tsc` in `apps/builder-desktop` reports errors in `src/main/index.ts` and `src/renderer/ElectronStorageAdapter.ts`, files this release does not touch.
+
+### User Guide audit for the release (2026-12-09)
+The `user-guide-qa` agent checked the new text against the UI code. Ten small corrections: seven bundled templates and The Noon Bell's restart label; pickers list a variable by name with the description as tooltip; the Timer check described as time left; a missing **Visited Beat** entry in the classic checks and the beat reference table; the way to the template gallery (**+ New** ▸ **Start from a template**); the Restore Snapshot parts (all ticked at first, the last cannot be unticked) and its Characters picker; an explicit anchor. Picture `119-restore-snapshot.png` retaken: the old one showed an earlier wording of the summary line. Version line set to v0.9.169.
+
+Left open (author's decision): `26-condition-type-dropdown-affect.png` predates the Visited Beat entry; `112-story-data-counters.png` shows no story counters, so no picture shows **Starts at**.
+
+### Timers: the time left, not the length (author's request, 2026-12-08)
+Found while reading the timer code for snapshots; three places used the length a timer was started with where the time left was meant.
+- **Timer conditions never worked.** A Condition beat on a timer builds `{ type: 'timer', timer: name }`, and the engine looked for the name in `variableName` only, so the check had no name and was always false. With a name given the other way, it compared the timer's full length (a 120 s timer with 20 s left was not "under 30"). The condition now reads `timer` and compares the seconds left.
+- **A timer that had run out reported its full length** from `getTimer`. It now reports 0.
+- **Save games** stored the full length and, on loading, restarted every stored timer from the top, including one that had run out. They now store the time left (0 = ran out, not restarted) and the original length, so a countdown resumes where it was and its bar is not reset. Older saves load as before.
+- `getTimers()` (the Preview's debug panel, the player's log) shows the time left.
+- **"Timer Expired" was always false** (found by the User Guide audit on the release candidate, 2026-12-09). The Condition Check offers it as a fourth check type (`operator: 'expired'`), and the engine had no case for it. It is now true once a timer that was set has run out; a timer never set, or stopped, has not expired.
+- Not changed: the path simulator still ignores timers.
+
+**Tests:** `packages/core/tests/engine/TimerTimeLeft.test.ts` (8). Suites: core 3300, renderer 860, builder 3437 pass.
+
+**Files modified:** `packages/core/src/engine/StoryContext.ts`, `packages/core/tests/engine/TimerTimeLeft.test.ts`
 
 ---
 
