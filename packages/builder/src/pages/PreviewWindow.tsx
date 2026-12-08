@@ -1030,6 +1030,8 @@ export const PreviewWindow: React.FC = () => {
       c: sortObj(p.state.counters),
       i: [...(p.state.inventory ?? [])].sort(),
       b: [...(p.state.visitedBeats ?? [])].sort(),
+      ...(p.state.snapshots ? { s: p.state.snapshots } : {}),
+      ...(p.state.forgottenBeats?.length ? { f: [...p.state.forgottenBeats].sort() } : {}),
     });
   };
 
@@ -2083,6 +2085,9 @@ export const PreviewWindow: React.FC = () => {
         presetToApply.state.visitedBeats.forEach(beatId => context.markBeatVisited(beatId));
         // The characters' feelings at this point of the story (path analysis).
         if (presetToApply.state.affect) (context as any).restoreAffectSnapshot?.(presetToApply.state.affect);
+        // What was saved on the way (for a Restore Snapshot ahead), and the
+        // beats that happened but are no longer remembered.
+        (context as any).loadPresetSnapshots?.(presetToApply.state.snapshots, presetToApply.state.forgottenBeats);
         // The start beat itself IS genuinely visited in this run — only the
         // simulated path leading up to it counts as seeded.
         const runStartBeat = overrideBeatId || startBeatId;
@@ -2478,6 +2483,20 @@ export const PreviewWindow: React.FC = () => {
       context.on('characterCounterChanged', updateCountdownMeter);
       // Initial counter meter state
       updateCountdownMeter();
+
+      // A Restore Snapshot changes many values at once, feelings, variants
+      // and roles among them: repaint the HUDs, and take a timer the
+      // restore stopped off the timer HUD.
+      context.on('snapshotRestored', ({ parts }: { parts?: string[] }) => {
+        updateDebugInfo();
+        updateCountdownMeter();
+        const hudConfig = (rendererRef.current as any)?.timerHudConfig;
+        if (hudConfig?.enabled && (!parts?.length || parts.includes('timers'))) {
+          const running = timerManager.getActiveTimers().filter((t: any) => !t.name?.startsWith('defaultTarget_'));
+          const shown = hudConfig.timerName ? running.some((t: any) => t.name === hudConfig.timerName) : running.length > 0;
+          if (!shown) (rendererRef.current as any).setTimerHudState?.(undefined);
+        }
+      });
 
       // Handle timer expiration - cancel pending action so the engine can process the interrupt.
       // The engine's built-in timerInterruptBeat mechanism handles navigation to the target beat.

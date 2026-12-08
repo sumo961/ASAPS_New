@@ -1,0 +1,600 @@
+{
+ "metadata": {
+  "exportVersion": "1.1.0",
+  "exportedAt": "2026-12-08T00:00:00.000Z",
+  "exportedBy": "ASAPS Builder",
+  "projectId": "template-noon-bell",
+  "projectName": "The Noon Bell — a time loop"
+ },
+ "project": {
+  "id": "template-noon-bell",
+  "name": "The Noon Bell — a time loop",
+  "description": "A lighthouse morning that starts over every time the noon bell rings. The matches come back; what you have read stays with you.",
+  "story": {
+   "title": "The Noon Bell",
+   "author": "ASAPS",
+   "beats": [
+    {
+     "id": "beat_title",
+     "name": "Title",
+     "type": "titleScreen",
+     "locations": [],
+     "x": 80,
+     "y": 300,
+     "connections": [
+      {
+       "targetId": "beat_wake",
+       "label": "Wake up",
+       "effects": [
+        {
+         "type": "saveSnapshot",
+         "target": "morning"
+        }
+       ]
+      }
+     ],
+     "parameters": {
+      "title": "The Noon Bell",
+      "subtitle": "A morning that will not end",
+      "buttonText": "Wake up"
+     }
+    },
+    {
+     "id": "beat_wake",
+     "name": "Morning",
+     "type": "infoText",
+     "locations": [],
+     "x": 320,
+     "y": 300,
+     "connections": [
+      {
+       "targetId": "beat_dejavu_check",
+       "label": "Get up"
+      }
+     ],
+     "parameters": {
+      "text": "Morning ${morning}.\n\nThe kettle is already whistling. Grey light through salt-crusted glass, the smell of paraffin, the sea working at the rock below.\n\nYou are the relief keeper on Skerry Light. You came over on last night's boat.\n\nOn the sill lies a matchbox. You count the matches: ${matches}.",
+      "buttonText": "Get up"
+     }
+    },
+    {
+     "id": "beat_dejavu_check",
+     "name": "Been in the cellar on a morning you forgot?",
+     "type": "conditionBeat",
+     "locations": [],
+     "x": 560,
+     "y": 300,
+     "connections": [],
+     "parameters": {
+      "conditionType": "visitedBeat",
+      "beatId": "beat_cellar",
+      "memory": "forgotten",
+      "condition": {
+       "type": "visitedBeat",
+       "beatId": "beat_cellar",
+       "memory": "forgotten"
+      },
+      "trueTarget": "beat_dejavu",
+      "falseTarget": "beat_hub"
+     }
+    },
+    {
+     "id": "beat_dejavu",
+     "name": "Déjà vu",
+     "type": "infoText",
+     "locations": [],
+     "x": 800,
+     "y": 140,
+     "connections": [
+      {
+       "targetId": "beat_hub",
+       "label": "Shake it off"
+      }
+     ],
+     "parameters": {
+      "text": "You are halfway to the cellar door before you notice you are walking.\n\nYou have never been down there. You only arrived last night.\n\nYour hand already knows that the latch sticks.",
+      "buttonText": "Shake it off"
+     }
+    },
+    {
+     "id": "beat_hub",
+     "name": "The keeper's room",
+     "type": "multiChoice",
+     "locations": [],
+     "x": 1040,
+     "y": 300,
+     "connections": [],
+     "parameters": {
+      "markVisited": true,
+      "question": "Morning ${morning}. Matches in the box: ${matches}.\n\nThe bell in the tower rings at noon.",
+      "choices": [
+       {
+        "id": "c_cellar",
+        "text": "Go down to the cellar (one match)",
+        "target": "beat_cellar",
+        "conditions": [
+         {
+          "type": "counter",
+          "variableName": "matches",
+          "operator": ">=",
+          "value": 1
+         }
+        ],
+        "effects": [
+         {
+          "type": "incrementCounter",
+          "target": "matches",
+          "value": -1
+         }
+        ]
+       },
+       {
+        "id": "c_lamp",
+        "text": "Climb to the lamp room (one match)",
+        "target": "beat_lamp",
+        "conditions": [
+         {
+          "type": "counter",
+          "variableName": "matches",
+          "operator": ">=",
+          "value": 1
+         }
+        ],
+        "effects": [
+         {
+          "type": "incrementCounter",
+          "target": "matches",
+          "value": -1
+         }
+        ]
+       },
+       {
+        "id": "c_door",
+        "text": "Try the tower door",
+        "target": "beat_door",
+        "conditions": [
+         {
+          "type": "variable",
+          "variableName": "knowsCombination",
+          "operator": "==",
+          "value": false
+         }
+        ]
+       },
+       {
+        "id": "c_tower",
+        "text": "Open the tower door: 4, 1, 7 (two matches)",
+        "target": "beat_stairs",
+        "conditions": [
+         {
+          "type": "variable",
+          "variableName": "knowsCombination",
+          "operator": "==",
+          "value": true
+         },
+         {
+          "type": "counter",
+          "variableName": "matches",
+          "operator": ">=",
+          "value": 2
+         }
+        ],
+        "effects": [
+         {
+          "type": "incrementCounter",
+          "target": "matches",
+          "value": -2
+         }
+        ]
+       },
+       {
+        "id": "c_wait",
+        "text": "Wait for noon",
+        "target": "beat_noon"
+       }
+      ]
+     }
+    },
+    {
+     "id": "beat_cellar",
+     "name": "The cellar",
+     "type": "infoText",
+     "locations": [],
+     "x": 1300,
+     "y": 60,
+     "connections": [
+      {
+       "targetId": "beat_hub",
+       "label": "Back up",
+       "effects": [
+        {
+         "type": "setVariable",
+         "target": "knowsCombination",
+         "value": true
+        }
+       ]
+      }
+     ],
+     "parameters": {
+      "text": "The match shows you coal, coiled rope, a row of paraffin tins. On the beam above the stair, chalked by some keeper long before you, three numbers and a word:\n\n**4 1 7 tower**\n\nBelow it, smaller: *two landings, no windows. Take a light for each.*\n\nThe match burns down to your fingers.",
+      "buttonText": "Back up"
+     }
+    },
+    {
+     "id": "beat_lamp",
+     "name": "The lamp room",
+     "type": "infoText",
+     "locations": [],
+     "x": 1300,
+     "y": 220,
+     "connections": [
+      {
+       "targetId": "beat_hub",
+       "label": "Back down",
+       "effects": [
+        {
+         "type": "setVariable",
+         "target": "knowsWinding",
+         "value": true
+        }
+       ]
+      }
+     ],
+     "parameters": {
+      "text": "One match for the stair, and then daylight: the lamp room is all glass.\n\nThe log lies open on the desk. Every entry ends the same way, in different hands across forty years: *Noon bell rang.* On the next line, the same date again.\n\nInside the back cover someone has written, pressing hard:\n\n*It is the bell that winds the day back. Lift the weight off its hook before twelve and the clockwork runs down. Do not pull the rope. I pulled the rope.*",
+      "buttonText": "Back down"
+     }
+    },
+    {
+     "id": "beat_door",
+     "name": "The tower door",
+     "type": "infoText",
+     "locations": [],
+     "x": 1300,
+     "y": 380,
+     "connections": [
+      {
+       "targetId": "beat_hub",
+       "label": "Step back"
+      }
+     ],
+     "parameters": {
+      "text": "The tower door is iron. Where a keyhole should be there are three brass rings, each stamped 0 to 9.\n\nA thousand combinations. You try a dozen.\n\nAbove you, behind the iron, something ticks.",
+      "buttonText": "Step back"
+     }
+    },
+    {
+     "id": "beat_stairs",
+     "name": "The tower stair",
+     "type": "infoText",
+     "locations": [],
+     "x": 1300,
+     "y": 540,
+     "connections": [
+      {
+       "targetId": "beat_top_check",
+       "label": "Go up"
+      }
+     ],
+     "parameters": {
+      "text": "4. 1. 7. The rings turn as if they were oiled yesterday, and the door swings in.\n\nThe stair is a black spiral. First landing: a match. Second landing: another.\n\nThen grey light from above, and the ticking is very loud.",
+      "buttonText": "Go up"
+     }
+    },
+    {
+     "id": "beat_top_check",
+     "name": "Read the log?",
+     "type": "conditionBeat",
+     "locations": [],
+     "x": 1540,
+     "y": 540,
+     "connections": [],
+     "parameters": {
+      "conditionType": "variable",
+      "variableName": "knowsWinding",
+      "operator": "==",
+      "value": true,
+      "condition": {
+       "type": "variable",
+       "variableName": "knowsWinding",
+       "operator": "==",
+       "value": true
+      },
+      "trueTarget": "beat_stop",
+      "falseTarget": "beat_top"
+     }
+    },
+    {
+     "id": "beat_top",
+     "name": "The bell (not knowing)",
+     "type": "infoText",
+     "locations": [],
+     "x": 1780,
+     "y": 440,
+     "connections": [
+      {
+       "targetId": "beat_noon",
+       "label": "…"
+      }
+     ],
+     "parameters": {
+      "text": "The bell hangs in a cage of clockwork: wheels, a chain, an iron weight on a hook, a rope hanging loose.\n\nThe hands on the little dial stand at two minutes to twelve. You do not know what any of it does.\n\nYou pull the rope.",
+      "buttonText": "…"
+     }
+    },
+    {
+     "id": "beat_noon",
+     "name": "Noon",
+     "type": "infoText",
+     "locations": [],
+     "x": 1780,
+     "y": 240,
+     "connections": [
+      {
+       "targetId": "beat_wake",
+       "label": "…",
+       "effects": [
+        {
+         "type": "incrementCounter",
+         "target": "morning",
+         "value": 1
+        },
+        {
+         "type": "restoreSnapshot",
+         "target": "morning"
+        }
+       ]
+      }
+     ],
+     "parameters": {
+      "text": "Noon.\n\nThe bell rings once. The sound goes through the rock, through the kettle, through you.\n\nThe light turns grey again.",
+      "buttonText": "…"
+     }
+    },
+    {
+     "id": "beat_stop",
+     "name": "The bell (knowing)",
+     "type": "infoText",
+     "locations": [],
+     "x": 1780,
+     "y": 640,
+     "connections": [
+      {
+       "targetId": "beat_end",
+       "label": "Wait"
+      }
+     ],
+     "parameters": {
+      "text": "The bell hangs in a cage of clockwork: wheels, a chain, an iron weight on a hook, a rope hanging loose. Two minutes to twelve.\n\nYou leave the rope alone. You put both hands under the weight and lift.\n\nIt comes off the hook. The ticking slows, like something falling asleep, and stops.",
+      "buttonText": "Wait"
+     }
+    },
+    {
+     "id": "beat_end",
+     "name": "12:01",
+     "type": "endScreen",
+     "locations": [],
+     "x": 2020,
+     "y": 640,
+     "connections": [
+      {
+       "targetId": "beat_title",
+       "label": "Restart"
+      }
+     ],
+     "parameters": {
+      "message": "12:01.\n\nYou have never seen this minute before. Gulls. The tide turning. Downstairs, the kettle has finally boiled dry.\n\nIt took you ${morning} mornings.",
+      "showRestart": true,
+      "restartText": "Wake up again",
+      "reset": true
+     }
+    }
+   ],
+   "characters": [],
+   "connections": [],
+   "metadata": {
+    "title": "The Noon Bell",
+    "author": "ASAPS",
+    "description": "A morning that will not end.",
+    "firstBeatId": "beat_title"
+   },
+   "settings": {},
+   "environment": {
+    "props": [],
+    "nodes": []
+   },
+   "clusters": [],
+   "containerBeatPositions": [],
+   "assets": [],
+   "globalSettings": {
+    "project": {
+     "width": 1024,
+     "height": 768,
+     "aspectRatio": "4:3",
+     "scalingMode": "fit",
+     "layoutMode": "responsive"
+    },
+    "colors": {
+     "pcolor": "#1c2026",
+     "palpha": 100,
+     "ptextcolor": "#d7dbe0",
+     "nonpcolor": "#14171c",
+     "nonpalpha": 96,
+     "nonptextcolor": "#d7dbe0",
+     "bgColor": "#0b0d10",
+     "textBoxBorder": "#2e333b"
+    },
+    "fonts": {
+     "titleFont": "\"Helvetica Neue\", \"Segoe UI\", Arial, sans-serif",
+     "textFont": "\"Helvetica Neue\", \"Segoe UI\", Arial, sans-serif",
+     "btnFont": "\"Helvetica Neue\", \"Segoe UI\", Arial, sans-serif",
+     "fontSize": {
+      "title": 46,
+      "text": 19,
+      "button": 16
+     }
+    },
+    "textbox": {
+     "radius": 2,
+     "padding": 24,
+     "borderWidth": 1,
+     "opacity": 96,
+     "position": "bottom",
+     "boxVisibility": "all"
+    },
+    "textEffects": {
+     "animation": "none",
+     "typewriterSpeed": 30,
+     "fadeInDuration": 400
+    },
+    "hotspots": {
+     "visible": true,
+     "labels": false,
+     "highlightColor": "#d98e32",
+     "opacity": 22,
+     "showInPreview": "onHover",
+     "labelDisplay": "hover"
+    },
+    "sound": {
+     "backgroundMusic": "",
+     "backgroundVolume": 50,
+     "mute": false
+    },
+    "copyright": {
+     "notice": "",
+     "year": "2026",
+     "owner": ""
+    },
+    "debug": {
+     "firstbeat": "",
+     "showvals": false
+    },
+    "variables": [
+     {
+      "name": "knowsCombination",
+      "type": "boolean",
+      "defaultValue": false,
+      "keepOnRestore": true,
+      "description": "The player has read the tower lock's numbers in the cellar. Kept when the morning is restored."
+     },
+     {
+      "name": "knowsWinding",
+      "type": "boolean",
+      "defaultValue": false,
+      "keepOnRestore": true,
+      "description": "The player has read in the log how to stop the bell. Kept when the morning is restored."
+     }
+    ],
+    "counters": [
+     {
+      "name": "matches",
+      "initialValue": 3
+     },
+     {
+      "name": "morning",
+      "initialValue": 1,
+      "keepOnRestore": true
+     }
+    ]
+   }
+  },
+  "settings": {},
+  "assetIds": [],
+  "createdAt": "2026-12-08T00:00:00.000Z",
+  "modifiedAt": "2026-12-08T00:00:00.000Z",
+  "version": 1,
+  "globalSettings": {
+   "project": {
+    "width": 1024,
+    "height": 768,
+    "aspectRatio": "4:3",
+    "scalingMode": "fit",
+    "layoutMode": "responsive"
+   },
+   "colors": {
+    "pcolor": "#1c2026",
+    "palpha": 100,
+    "ptextcolor": "#d7dbe0",
+    "nonpcolor": "#14171c",
+    "nonpalpha": 96,
+    "nonptextcolor": "#d7dbe0",
+    "bgColor": "#0b0d10",
+    "textBoxBorder": "#2e333b"
+   },
+   "fonts": {
+    "titleFont": "\"Helvetica Neue\", \"Segoe UI\", Arial, sans-serif",
+    "textFont": "\"Helvetica Neue\", \"Segoe UI\", Arial, sans-serif",
+    "btnFont": "\"Helvetica Neue\", \"Segoe UI\", Arial, sans-serif",
+    "fontSize": {
+     "title": 46,
+     "text": 19,
+     "button": 16
+    }
+   },
+   "textbox": {
+    "radius": 2,
+    "padding": 24,
+    "borderWidth": 1,
+    "opacity": 96,
+    "position": "bottom",
+    "boxVisibility": "all"
+   },
+   "textEffects": {
+    "animation": "none",
+    "typewriterSpeed": 30,
+    "fadeInDuration": 400
+   },
+   "hotspots": {
+    "visible": true,
+    "labels": false,
+    "highlightColor": "#d98e32",
+    "opacity": 22,
+    "showInPreview": "onHover",
+    "labelDisplay": "hover"
+   },
+   "sound": {
+    "backgroundMusic": "",
+    "backgroundVolume": 50,
+    "mute": false
+   },
+   "copyright": {
+    "notice": "",
+    "year": "2026",
+    "owner": ""
+   },
+   "debug": {
+    "firstbeat": "",
+    "showvals": false
+   },
+   "variables": [
+    {
+     "name": "knowsCombination",
+     "type": "boolean",
+     "defaultValue": false,
+     "keepOnRestore": true,
+     "description": "The player has read the tower lock's numbers in the cellar. Kept when the morning is restored."
+    },
+    {
+     "name": "knowsWinding",
+     "type": "boolean",
+     "defaultValue": false,
+     "keepOnRestore": true,
+     "description": "The player has read in the log how to stop the bell. Kept when the morning is restored."
+    }
+   ],
+   "counters": [
+    {
+     "name": "matches",
+     "initialValue": 3
+    },
+    {
+     "name": "morning",
+     "initialValue": 1,
+     "keepOnRestore": true
+    }
+   ]
+  },
+  "projectType": "template",
+  "themeId": "builtin-cinematic"
+ }
+}

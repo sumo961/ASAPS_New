@@ -21,6 +21,8 @@ const LABELS: Record<StoryWarning['code'], string> = {
   'meter-never-changes': 'Meter never changes',
   'missing-asset': 'Sound or picture missing',
   'temporary-asset-link': 'Sound or picture lost',
+  'snapshot-never-saved': 'Snapshot never saved',
+  'memory-never-differs': 'Nothing is ever forgotten',
   'role': 'Role',
 };
 

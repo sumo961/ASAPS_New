@@ -138,7 +138,7 @@ export interface ApplyContext {
   /** Declare a story variable; false when one by that name already exists. */
   /** Add or update a cast role in Project Settings; says which happened. */
   defineRole?: (role: { id: string; name?: string; description?: string; candidates: string[]; selection?: 'cast' | 'random' | 'fixed'; defaultCharacterId?: string; recastable?: boolean; keepOnRestart?: boolean }) => 'added' | 'updated';
-  defineVariable?: (v: { name: string; defaultValue: string | number | boolean; description?: string; keepOnRestart?: boolean }) => boolean;
+  defineVariable?: (v: { name: string; defaultValue: string | number | boolean; description?: string; keepOnRestart?: boolean; keepOnRestore?: boolean }) => boolean;
   /** Character field update (NOT in the undo history — noted in the result). */
   updateCharacter?: (characterId: string, updates: Record<string, unknown>) => void;
 }
@@ -373,7 +373,7 @@ export function applyChangeProposals(
             results.push({ index, ok: false, detail: 'Variables cannot be declared from here' });
             return;
           }
-          const added = ctx.defineVariable({ name: p.name, defaultValue: p.defaultValue, description: p.description, ...(p.keepOnRestart ? { keepOnRestart: true } : {}) });
+          const added = ctx.defineVariable({ name: p.name, defaultValue: p.defaultValue, description: p.description, ...(p.keepOnRestart ? { keepOnRestart: true } : {}), ...(p.keepOnRestore ? { keepOnRestore: true } : {}) });
           results.push(added
             ? { index, ok: true, detail: `Declared story variable ${p.name} (starts as ${JSON.stringify(p.defaultValue)}) — see Story Data ▸ Variables` }
             : { index, ok: true, detail: `Story variable ${p.name} already exists — left as it is` });

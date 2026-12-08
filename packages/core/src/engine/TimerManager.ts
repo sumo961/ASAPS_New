@@ -17,14 +17,16 @@ export class TimerManager extends EventEmitter {
   /**
    * Start a timer that counts down
    */
-  startTimer(name: string, duration: number, targetBeat?: string): void {
+  startTimer(name: string, duration: number, targetBeat?: string, totalTime?: number): void {
     // Clear existing timer with same name
     this.stopTimer(name);
 
     const timer: ActiveTimer = {
       name,
       remainingTime: duration,
-      totalTime: duration,
+      // A timer brought back mid-countdown keeps its original length, so a
+      // progress bar resumes where it was instead of starting full.
+      totalTime: totalTime && totalTime >= duration ? totalTime : duration,
       targetBeat,
     };
 

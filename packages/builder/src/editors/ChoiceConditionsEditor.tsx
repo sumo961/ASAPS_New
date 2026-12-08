@@ -10,6 +10,7 @@
  * gate the bake-off stories reached for and the editor could not offer);
  * mood / emotion / sensor gating stay the ConditionCheck beat's territory.
  */
+import { VisitedMemorySelect } from './VisitedMemorySelect';
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { isTextForCounter } from '@asaps/core';
@@ -29,11 +30,14 @@ interface AvailableOption {
   type?: 'string' | 'number' | 'boolean';
 }
 
-/** SmartNameDropdown wants a required displayName — derive one. */
+/** SmartNameDropdown wants a required displayName. The option shows the name
+ *  alone; the description is its tooltip (it used to be appended in brackets,
+ *  which read as one very long name). */
 const toDropdownOptions = (opts: AvailableOption[]) =>
   opts.map(o => ({
     name: o.name,
-    displayName: o.displayName ?? (o.description ? `${o.name} (${o.description})` : o.name),
+    displayName: o.displayName ?? o.name,
+    description: o.description,
     characterName: o.characterName,
   }));
 
@@ -354,6 +358,11 @@ export const ChoiceConditionsEditor: React.FC<ChoiceConditionsEditorProps> = ({
                   <option value="visited">visited</option>
                   <option value="not">not visited</option>
                 </select>
+                <VisitedMemorySelect
+                  value={(cond as any).memory}
+                  beats={allBeats}
+                  onChange={(memory) => update(i, { memory } as any)}
+                />
               </>
             )}
 

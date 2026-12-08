@@ -15,7 +15,7 @@
  * without an emotion or a zero strength, and we reject those here instead.
  */
 
-import { EFFECT_TYPES, type EffectType } from '@asaps/core';
+import { EFFECT_TYPES, SNAPSHOT_PARTS, type EffectType } from '@asaps/core';
 import beatDefinitions from '../../../../beat-definitions/core-beats.json';
 
 type Json = Record<string, unknown>;
@@ -51,6 +51,8 @@ export const EFFECT_SPECS: Record<EffectType, EffectSpec> = {
   playSound: { required: ['target'], optional: ['value'], summary: 'target = sound asset id / preset / URL; value? = volume 0..1' },
   setVolume: { required: ['target', 'value'], optional: ['fadeSeconds'], summary: "target = 'music' | 'all'; value = percent of the project's level 0..100; fadeSeconds? = fade duration" },
   castRole: { required: ['target', 'character'], optional: [], summary: "target = role id from Characters ▸ Roles (e.g. 'confidant'); character = character id who fills it from now on" },
+  saveSnapshot: { required: ['target'], optional: [], summary: "target = a name for the saved state (e.g. 'loopStart'); keeps the whole story state, saving the same name again replaces it" },
+  restoreSnapshot: { required: ['target'], optional: ['parts', 'character'], summary: "target = a name saved earlier with saveSnapshot; parts? = which parts come back, a list of 'variables'|'counters'|'items'|'characters'|'roles'|'clock'|'timers'|'experience' (omitted = all); character? = limit the 'characters' part to one character. Does not move the player; variables and counters marked keepOnRestore keep their value" },
 };
 
 const GOAL_STATUSES = new Set(['open', 'met', 'failed', 'abandoned']);
@@ -110,6 +112,13 @@ export function normalizeEffect(raw: unknown): Normalized<Json> {
   }
   if (type === 'setGoalStatus' && !GOAL_STATUSES.has(String(out.goalStatus))) {
     return { ok: false, problem: `setGoalStatus: goalStatus must be open, met, failed or abandoned` };
+  }
+  if (type === 'restoreSnapshot' && out.parts !== undefined) {
+    const parts = Array.isArray(out.parts) ? out.parts : [];
+    const unknown = parts.filter((p: unknown) => !(SNAPSHOT_PARTS as readonly string[]).includes(String(p)));
+    if (!Array.isArray(out.parts) || unknown.length > 0) {
+      return { ok: false, problem: `restoreSnapshot: parts must be a list of ${SNAPSHOT_PARTS.join(', ')}` };
+    }
   }
   if (type === 'bookmarkAffectState' && out.scope !== undefined && out.scope !== 'all' && out.scope !== 'character') {
     return { ok: false, problem: `bookmarkAffectState: scope must be 'all' or 'character'` };
@@ -196,6 +205,11 @@ export function describeEffect(e: Json): string {
     case 'setCharacterVariant': return `${String(e.target)} becomes ${String(e.variantId)}`;
     case 'castRole': return `@${String(e.target).replace(/^@/, '')} is played by ${String(e.character)}`;
     case 'bookmarkAffectState': return `bookmark "${String(e.bookmarkName)}"`;
+    case 'saveSnapshot': return `save state as "${String(e.target)}"`;
+    case 'restoreSnapshot': {
+      const parts = Array.isArray((e as any).parts) && (e as any).parts.length > 0 ? (e as any).parts.join(', ') : 'everything';
+      return `restore "${String(e.target)}" (${parts}${e.character ? `, only ${String(e.character)}` : ''})`;
+    }
     case 'playSound': return `play ${String(e.target)}`;
     case 'setVolume': return `${e.target === 'all' ? 'all sound' : 'music'} to ${Number(e.value)}%${Number((e as any).fadeSeconds) > 0 ? ` over ${Number((e as any).fadeSeconds)} s` : ''}`;
     default: return String(e.type);
@@ -214,7 +228,14 @@ export function describeCondition(c: Json): string {
     }
     case 'counterCompare': return `${String(c.counter1)}${op} ${String(c.counter2)}`;
     case 'inventory': return `${c.checkType === 'notHas' || c.operator === 'not' || c.operator === '!=' ? 'lacks' : 'has'} ${String(c.item)}${c.character ? ` (${String(c.character)})` : ''}`;
-    case 'visitedBeat': return `${c.operator === 'not' || c.operator === '!=' ? 'not visited' : 'visited'} ${String(c.beatId)}`;
+    case 'visitedBeat': {
+      const negated = c.operator === 'not' || c.operator === '!=';
+      const memory = (c as any).memory;
+      const verb = memory === 'forgotten' ? (negated ? 'no forgotten visit to' : 'forgot visiting')
+        : memory === 'actual' ? (negated ? 'never visited' : 'ever visited')
+          : negated ? 'not visited' : 'visited';
+      return `${verb} ${String(c.beatId)}`;
+    }
     case 'sentiment': return `${String(c.character)} ${String(c.sentimentEmotion ?? 'sentiment')} toward ${String(c.sentimentTarget)}${op}${val}`;
     case 'emotion': return `${String(c.character)} ${String(c.emotionName)}${op}${val}`;
     case 'mood': return `${String(c.character)} ${String(c.moodAxis)}${op}${val}`;

@@ -845,6 +845,20 @@ export const WebPlayer: React.FC<WebPlayerProps> = ({
             if (options?.timers || options?.fictionalTime) onStoryReset();
           });
 
+          // A Restore Snapshot changes many values at once, feelings, variants
+          // and roles among them: repaint the HUDs, and take a timer the
+          // restore stopped off the timer HUD.
+          context.on('snapshotRestored', ({ parts }: { parts?: string[] }) => {
+            bumpHud();
+            updateCountdownMeter();
+            const hudConfig = (rendererRef.current as any)?.timerHudConfig;
+            if (hudConfig?.enabled && (!parts?.length || parts.includes('timers'))) {
+              const running = timerManager.getActiveTimers().filter((t: any) => !t.name?.startsWith('defaultTarget_'));
+              const shown = hudConfig.timerName ? running.some((t: any) => t.name === hudConfig.timerName) : running.length > 0;
+              if (!shown) (rendererRef.current as any).setTimerHudState?.(undefined);
+            }
+          });
+
           // Handle timer expiration - navigate to target beat
           // This is crucial for defaultTarget functionality when timer expires
           timerManager.on('timerExpired', async ({ name, targetBeat }: { name: string; targetBeat?: string }) => {

@@ -57,7 +57,9 @@ export interface StoryDigestInput {
   title?: string;
   beats: DigestBeat[];
   characters?: DigestCharacter[];
-  variables?: Array<{ name?: string; initialValue?: unknown; keepOnRestart?: boolean }>;
+  variables?: Array<{ name?: string; initialValue?: unknown; keepOnRestart?: boolean; keepOnRestore?: boolean }>;
+  /** Story Data ▸ Counters: a story counter's start and its snapshot mark (settings.counters). */
+  storyCounters?: Array<{ name?: string; initialValue?: number; keepOnRestore?: boolean }>;
   /** Cast roles from Project Settings (docs/Character-Roles-Design.md). */
   roles?: Array<{ id?: string; name?: string; candidates?: string[]; selection?: string; defaultCharacterId?: string; recastable?: boolean }>;
   clusters?: Array<{ id?: string; name?: string }>;
@@ -295,7 +297,9 @@ export function buildStoryDigest(input: StoryDigestInput, options: StoryDigestOp
   const declared = (input.variables ?? []).map(v => v.name).filter(Boolean) as string[];
   if (declared.length > 0) {
     const kept = new Set((input.variables ?? []).filter(v => v.keepOnRestart).map(v => v.name));
-    lines.push('', `VARIABLES (declared under Story Data): ${declared.map(n => (kept.has(n) ? `${n} (kept across restarts)` : n)).join(', ')}`);
+    const keptOnRestore = new Set((input.variables ?? []).filter(v => v.keepOnRestore).map(v => v.name));
+    const marks = (n: string) => [kept.has(n) ? 'kept across restarts' : '', keptOnRestore.has(n) ? 'kept when a snapshot is restored' : ''].filter(Boolean).join('; ');
+    lines.push('', `VARIABLES (declared under Story Data): ${declared.map(n => (marks(n) ? `${n} (${marks(n)})` : n)).join(', ')}`);
   }
   const roles = (input.roles ?? []).filter(r => r?.id);
   if (roles.length > 0) {
@@ -314,8 +318,16 @@ export function buildStoryDigest(input: StoryDigestInput, options: StoryDigestOp
   if (undeclared.length > 0) {
     lines.push(`VARIABLES used but not declared: ${undeclared.join(', ')}`);
   }
-  if (inUse.counters.length > 0) {
-    lines.push(`STORY COUNTERS (story-wide, no declaration needed): ${inUse.counters.join(', ')}`);
+  // Story Data's notes on story counters: a start other than 0, the snapshot mark.
+  const counterNotes = new Map((input.storyCounters ?? []).filter(c => c?.name).map(c => [c.name as string, c]));
+  const storyCounterNames = [...new Set([...inUse.counters, ...counterNotes.keys()])].sort();
+  if (storyCounterNames.length > 0) {
+    const noted = (n: string) => {
+      const c = counterNotes.get(n);
+      const bits = [typeof c?.initialValue === 'number' ? `starts at ${c.initialValue}` : '', c?.keepOnRestore ? 'kept when a snapshot is restored' : ''].filter(Boolean);
+      return bits.length ? `${n} (${bits.join('; ')})` : n;
+    };
+    lines.push(`STORY COUNTERS (story-wide, no declaration needed, start at 0 unless noted): ${storyCounterNames.map(noted).join(', ')}`);
   }
 
   if (input.clusters && input.clusters.length > 0) {

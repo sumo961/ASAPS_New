@@ -189,6 +189,10 @@ function pathHasConditionGate(
   const sourceBeat = beats.find(b => b.id === sourceBeatId);
   if (!sourceBeat) return false;
 
+  // A Restore Snapshot here can take the item or value away again: a gate
+  // further back no longer vouches for it.
+  if (JSON.stringify([sourceBeat.parameters, sourceBeat.connections]).includes('"restoreSnapshot"')) return false;
+
   // Check if this is a conditionBeat
   if (sourceBeat.type === 'conditionBeat') {
     return true;

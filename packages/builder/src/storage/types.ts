@@ -358,6 +358,23 @@ export interface GlobalSettings {
     /** Survives an ending's Restart (End Screen / AI Summary) instead of
      *  going back to defaultValue. A host restart still starts fresh. */
     keepOnRestart?: boolean;
+    /** Keeps its current value when a restoreSnapshot effect brings back
+     *  the story's variables (what a time traveller still knows). */
+    keepOnRestore?: boolean;
+  }[];
+
+  /**
+   * Notes on story-wide counters. A story counter needs no declaration (it
+   * exists once a beat uses it); an entry here only carries marks.
+   */
+  counters?: {
+    name: string;
+    /** Where the counter starts (Story Data ▸ Counters ▸ "Starts at"), also
+     *  after a reset. Absent ⇒ 0. */
+    initialValue?: number;
+    /** Keeps its current value when a restoreSnapshot effect brings back
+     *  the story's counters. */
+    keepOnRestore?: boolean;
   }[];
 
   /**

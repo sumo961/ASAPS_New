@@ -7,6 +7,7 @@
  * starts in). Arrivals are grouped by what they hold — variables, counters,
  * items, casting and feelings — so a beat reached by hundreds of paths shows
  * the handful of states that actually differ, each with a sample path.
+ * What a saveSnapshot kept is part of the state too (hashState).
  */
 import { hashState, itemQuantity, type SimulatedPath, type SimulatedStep, type SimulationState } from './StateSimulationAnalyzer';
 
@@ -97,7 +98,7 @@ export function arrivalStates(paths: SimulatedPath[], options: ArrivalOptions = 
 
 /** One fact about a state: a variable, counter, item, role or feeling. */
 interface Fact {
-  kind: 'variable' | 'counter' | 'item' | 'role' | 'feeling' | 'mood';
+  kind: 'variable' | 'counter' | 'item' | 'role' | 'feeling' | 'mood' | 'snapshot';
   label: string;
   value: string | number | boolean;
 }
@@ -135,6 +136,16 @@ function factsOf(state: SimulationState, opts: DescribeOptions): Map<string, Fac
   for (const [char, mood] of Object.entries(affect?.characterMoods ?? {})) {
     const valence = (mood as any)?.valence;
     if (typeof valence === 'number') facts.set(`m:${char}`, { kind: 'mood', label: `${name(char)}'s mood`, value: round(valence) });
+  }
+  // What a saveSnapshot kept on the way: a Restore Snapshot ahead brings it
+  // back, so two arrivals alike now can still differ in it. Each saved
+  // state is described like a state, under the snapshot's name.
+  for (const [snapshot, saved] of state.snapshots ?? []) {
+    facts.set(`s:${snapshot}`, { kind: 'snapshot', label: `the snapshot "${snapshot}"`, value: 'saved' });
+    const inside = factsOf({ ...saved, pendingRuntime: undefined }, { nameOf: opts.nameOf });
+    for (const [key, fact] of inside) {
+      facts.set(`s:${snapshot}\u0001${key}`, { ...fact, label: `in the snapshot "${snapshot}", ${fact.label}` });
+    }
   }
   return facts;
 }
@@ -181,7 +192,10 @@ export function describeArrivalDifferences(arrivals: BeatArrival[], opts: Descri
     const values = [...new Set(present.map((f) => f.value))];
     const missing = present.length < facts.length;
     if (!missing && values.length < 2) continue;
-    if (sample.kind === 'item') {
+    if (sample.kind === 'snapshot') {
+      // Only ever 'saved': it differs by being there or not.
+      out.push(`with or without ${sample.label}`);
+    } else if (sample.kind === 'item') {
       if (missing && values.every((v) => v === 1)) out.push(`with or without ${sample.label}`);
       else out.push(`${sample.label}: ${range(values.map(Number), missing)}`);
     } else if (sample.kind === 'counter' || sample.kind === 'feeling' || sample.kind === 'mood') {

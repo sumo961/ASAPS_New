@@ -21,7 +21,7 @@ describe('digest: story state in use', () => {
     });
     expect(digest).toContain('VARIABLES (declared under Story Data): caseName');
     expect(digest).toContain('VARIABLES used but not declared: route');
-    expect(digest).toContain('STORY COUNTERS (story-wide, no declaration needed): Clock, Prep, Tension');
+    expect(digest).toContain('STORY COUNTERS (story-wide, no declaration needed, start at 0 unless noted): Clock, Prep, Tension');
   });
 });
 

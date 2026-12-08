@@ -64,4 +64,43 @@ describe('Story Data', () => {
     expect(screen.queryByTestId('counter-trust')).toBeNull();
     expect(screen.getByTestId('counter-jonas-mood').textContent).toContain('Follows the character');
   });
+
+  describe('a story counter\'s notes (2026-12-08)', () => {
+    const openCounters = (storyCounters: any[] = []) => {
+      const onStoryCountersChange = vi.fn();
+      render(<StoryDataWindow variables={[]} onVariablesChange={vi.fn()} storyCounters={storyCounters} onStoryCountersChange={onStoryCountersChange} beats={beats} characters={characters} roles={roles} />);
+      fireEvent.click(screen.getByRole('tab', { name: /Counters/ }));
+      return onStoryCountersChange;
+    };
+    const start = (name: string) => within(screen.getByTestId(`counter-${name}`)).getByLabelText(`Starting value of ${name}`) as HTMLInputElement;
+
+    it('takes a starting value when the field is left, and keeps a mark already there', () => {
+      const onChange = openCounters([{ name: 'score', keepOnRestore: true }]);
+      fireEvent.change(start('score'), { target: { value: '5' } });
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.blur(start('score'));
+      expect(onChange).toHaveBeenCalledWith([{ name: 'score', initialValue: 5, keepOnRestore: true }]);
+    });
+
+    it('emptying the field drops the start, and an entry that says nothing', () => {
+      const onChange = openCounters([{ name: 'score', initialValue: 5 }]);
+      expect(start('score').value).toBe('5');
+      fireEvent.change(start('score'), { target: { value: '' } });
+      fireEvent.blur(start('score'));
+      expect(onChange).toHaveBeenCalledWith([]);
+    });
+
+    it('lists a counter that only has a note, so the note can be cleared', () => {
+      openCounters([{ name: 'oldName', initialValue: 3 }]);
+      expect(start('oldName').value).toBe('3');
+      expect(screen.queryByTestId('counter-trust')).toBeNull();
+    });
+
+    it('the snapshot mark keeps the start', () => {
+      const onChange = openCounters([{ name: 'score', initialValue: 5 }]);
+      fireEvent.click(within(screen.getByTestId('counter-score')).getByRole('checkbox'));
+      expect(onChange).toHaveBeenCalledWith([{ name: 'score', initialValue: 5, keepOnRestore: true }]);
+    });
+  });
+
 });

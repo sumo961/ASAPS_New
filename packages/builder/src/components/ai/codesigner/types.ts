@@ -81,6 +81,8 @@ export type ChangeProposal =
       description?: string;
       /** Survives an ending's Restart instead of going back to defaultValue. */
       keepOnRestart?: boolean;
+      /** Keeps its current value when a restoreSnapshot brings back the variables. */
+      keepOnRestore?: boolean;
       note?: string;
     }
   | {

@@ -75,6 +75,8 @@ function describeGate(c: any, beatName: (id: string) => string): string {
     case 'visitedBeat': {
       const id = c.beatId || c.variableName || c.left;
       if (!id) return 'visited (no beat chosen: this condition is never true)';
+      if (c.memory === 'forgotten') return `${not ? 'has not forgotten a visit to' : 'visited and then forgot (a Restore Snapshot took the memory away)'} "${beatName(id)}"`;
+      if (c.memory === 'actual') return `${not ? 'never visited' : 'visited, remembered or not,'} "${beatName(id)}"`;
       return `${not ? 'has not visited' : 'visited'} "${beatName(id)}"`;
     }
     case 'inventory':

@@ -9,7 +9,7 @@
 import { rolesReferencedIn } from '../utils/rolePreview';
 import { simulateStory, simulateStoryAsync } from './storySimulation';
 import { describeGate, characterNamer } from '@asaps/core';
-import { StoryContext, type Story, type StatePreset } from '@asaps/core';
+import { StoryContext, type Story, type StatePreset, type PresetSnapshot } from '@asaps/core';
 import {
   StateSimulationAnalyzer,
   itemQuantity,
@@ -371,6 +371,36 @@ function convertToPreset(
     if (bag !== 'player' && items.size > 0) characterInventories[bag] = [...items];
   });
 
+  // A restoreSnapshot ran on the way: the beats of the path are no longer
+  // all remembered. What the story remembers is in the state; the rest of
+  // the path happened and was forgotten.
+  const restored = (state.restoreCount ?? 0) > 0;
+  const remembered = restored ? [...new Set([...state.visitedBeats, beatId])] : visitedBeatIds;
+  const forgottenBeats = restored
+    ? [...new Set([...(state.forgotten ?? []), ...visitedBeatIds])].filter((id) => !remembered.includes(id))
+    : [];
+  // What was saved on the way, for a restoreSnapshot ahead.
+  const snapshots: Record<string, PresetSnapshot> = {};
+  state.snapshots?.forEach((snap, name) => {
+    const items = [...(snap.inventory.get('player') ?? [])];
+    const quantities: Record<string, number> = {};
+    for (const item of items) {
+      const n = snap.itemCounts?.get(`player\u0001${item}`) ?? 1;
+      if (n > 1) quantities[item] = n;
+    }
+    const others: Record<string, string[]> = {};
+    snap.inventory.forEach((bagItems, bag) => { if (bag !== 'player' && bagItems.size > 0) others[bag] = [...bagItems]; });
+    snapshots[name] = {
+      variables: Object.fromEntries(snap.variables),
+      counters: Object.fromEntries(snap.counters),
+      inventory: items,
+      ...(Object.keys(quantities).length > 0 ? { inventoryQuantities: quantities } : {}),
+      ...(Object.keys(others).length > 0 ? { characterInventories: others } : {}),
+      visitedBeats: [...snap.visitedBeats],
+      ...(snap.runtime ? { affect: snap.runtime as Record<string, unknown> } : {}),
+    };
+  });
+
   return {
     name: `${beatName} - ${pathDescription}`,
     description: `State at "${beatName}" (${outcomeGroup})`,
@@ -381,7 +411,9 @@ function convertToPreset(
       inventory,
       ...(Object.keys(inventoryQuantities).length > 0 ? { inventoryQuantities } : {}),
       ...(Object.keys(characterInventories).length > 0 ? { characterInventories } : {}),
-      visitedBeats: visitedBeatIds,
+      visitedBeats: remembered,
+      ...(forgottenBeats.length > 0 ? { forgottenBeats } : {}),
+      ...(Object.keys(snapshots).length > 0 ? { snapshots } : {}),
     },
   };
 }
@@ -470,7 +502,11 @@ function condenseByRelevance(presets: GeneratedPreset[], relevant: { conditions:
     const texts = [...relevant.placeholders].map((n) => variables[n] ?? counters[n] ?? null);
     const holders = [...relevant.roles].map((r) => (ctx as any).getRoleHolder?.(r) ?? null);
     const visited = p.preset.state.visitedBeats.filter((id) => relevant.visitedAhead.has(id)).sort();
-    const key = JSON.stringify([outcomes, texts, holders, visited]);
+    // What a restoreSnapshot ahead would bring back, and what was forgotten
+    // (the 'actual' / 'forgotten' visited checks): alike now is not alike later.
+    const saved = p.preset.state.snapshots ?? null;
+    const forgotten = [...(p.preset.state.forgottenBeats ?? [])].sort();
+    const key = JSON.stringify([outcomes, texts, holders, visited, saved, forgotten]);
     const kept = seen.get(key);
     if (kept) kept.pathCount += p.pathCount;
     else seen.set(key, p);
@@ -505,7 +541,12 @@ function groupByOwnConditions(story: Story, beat: any, presets: GeneratedPreset[
     context.loadSimulationState((affect ?? {}) as any, variables, counters,
       inventory.map((name) => ({ name, quantity: inventoryQuantities?.[name] ?? 1 })));
     const met = own.filter((c) => !negative(c)).filter((c) => {
-      if (c.type === 'visitedBeat') return visitedBeats.includes(c.beatId || c.variableName || c.left);
+      if (c.type === 'visitedBeat') {
+        const id = c.beatId || c.variableName || c.left;
+        const remembered = visitedBeats.includes(id);
+        const happened = remembered || (p.preset.state.forgottenBeats ?? []).includes(id);
+        return c.memory === 'actual' ? happened : c.memory === 'forgotten' ? happened && !remembered : remembered;
+      }
       try { return context.checkCondition(c); } catch { return false; }
     });
     return {
@@ -535,6 +576,8 @@ function deduplicatePresets(presets: GeneratedPreset[], visitedAhead: Set<string
       others: preset.preset.state.characterInventories ?? null,
       affect: preset.preset.state.affect ?? null, // feelings are state too
       visited: preset.preset.state.visitedBeats.filter((id) => visitedAhead.has(id)).sort(),
+      saved: preset.preset.state.snapshots ?? null,
+      forgotten: [...(preset.preset.state.forgottenBeats ?? [])].sort(),
     });
 
     const existing = seen.get(stateHash);

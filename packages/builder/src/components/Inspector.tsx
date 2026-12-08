@@ -188,6 +188,7 @@ import { rolesReferencedIn } from '../utils/rolePreview';
 import { confirmBeatDelete } from '../utils/confirmBeatDelete';
 import { noteDeletion } from '../utils/deletedBeats';
 import { BeatPicker } from './common/BeatPicker';
+import { VisitedMemorySelect } from '../editors/VisitedMemorySelect';
 import { incomingLinks } from '../utils/storyLinks';
 import { useBeatSuggestions } from '../utils/aiFeatures';
 import { usePersistedState } from '../utils/persistedState';
@@ -1403,6 +1404,9 @@ export const Inspector: React.FC<InspectorProps> = ({
         if (localBeat.parameters?.conditionType === 'inventory') {
           if (!localBeat.parameters?.character) errors.push('Character is required for inventory check');
         }
+        if (localBeat.parameters?.conditionType === 'visitedBeat') {
+          if (!localBeat.parameters?.beatId && !localBeat.parameters?.condition?.beatId) errors.push('Choose the beat to check');
+        }
         
         const conns = localBeat.connections || [];
         const hasTrue = conns.some((c: any) => c.label === 'true');
@@ -2294,6 +2298,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                         <option value="inventory">Inventory</option>
                         <option value="variable">Variable</option>
                         <option value="fictionalTime">Fictional Time</option>
+                        <option value="visitedBeat">Visited Beat</option>
                         <optgroup label="Character affect">
                           <option value="mood">Mood (axis ≷ value)</option>
                           <option value="emotion">Emotion intensity ≷ value</option>
@@ -2476,7 +2481,8 @@ export const Inspector: React.FC<InspectorProps> = ({
                             onChange={(val) => handleParameterChange('variableName', val || '')}
                             options={availableVariables.map(v => ({
                               name: v.name,
-                              displayName: v.description ? `${v.name} (${v.description})` : v.name,
+                              displayName: v.name,
+                              description: v.description,
                             }))}
                             placeholder="e.g., playerName"
                             newItemLabel="+ New variable..."
@@ -3258,6 +3264,34 @@ export const Inspector: React.FC<InspectorProps> = ({
                             </select>
                           </div>
                         </>
+                      );
+                    })()}
+
+                    {/* Visited beat: true when the player has been there. */}
+                    {localBeat.parameters?.conditionType === 'visitedBeat' && (() => {
+                      // The beat reads its condition object first when it is built, so both are kept in step.
+                      const set = (patch: Record<string, any>) => handleParametersChange({
+                        ...patch,
+                        ...(localBeat.parameters?.condition ? { condition: { ...localBeat.parameters.condition, ...patch } } : {}),
+                      });
+                      return (
+                        <div className="space-y-2" data-testid="condition-visited-beat">
+                          <label className="block text-sm font-medium text-gray-700">Beat</label>
+                          <BeatPicker
+                            value={localBeat.parameters?.beatId || localBeat.parameters?.condition?.beatId || ''}
+                            onChange={(targetId) => set({ beatId: targetId })}
+                            beats={allBeats}
+                            emptyLabel="Select beat…"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                          />
+                          <VisitedMemorySelect
+                            value={localBeat.parameters?.memory ?? localBeat.parameters?.condition?.memory}
+                            beats={allBeats}
+                            onChange={(memory) => set({ memory: memory ?? '' })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                          />
+                          <p className="text-xs text-gray-500">True when the player has been to this beat.</p>
+                        </div>
                       );
                     })()}
 
@@ -5818,7 +5852,8 @@ export const Inspector: React.FC<InspectorProps> = ({
                           return [
                             ...availableVariables.map(v => ({
                               name: v.name,
-                              displayName: v.description ? `${v.name} (${v.description})` : v.name,
+                              displayName: v.name,
+                              description: v.description,
                               type: v.type,
                             })),
                             ...fromStory,

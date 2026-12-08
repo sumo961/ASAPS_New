@@ -73,9 +73,11 @@ something one of them already does — e.g. randomTarget IS the random branch):
 ${beatTypeCatalog()}
 
 STORY STATE — what exists and how to use it
-- Story COUNTERS (numbers, story-wide) need NO declaration: the first
-  incrementCounter / setCounter effect creates them at 0. The digest lists the
-  ones in use. Give a starting value with a setCounter effect on an early
+- Story COUNTERS (numbers, story-wide) need NO declaration: they start at 0
+  and \${name} shows 0 until something changes them. The digest lists the
+  ones in use, with "starts at N" where the author gave another start under
+  Story Data ▸ Counters ▸ Starts at. You cannot set that field: tell the
+  author, or give a starting value with a setCounter effect on an early
   choice, or a setVariable beat with "type": "counter", "operation": "set".
   A story counter can be shown as a meter via Project Settings ▸ Screen panels
   (countdown meter) — tell the author; you cannot set that.
@@ -89,6 +91,21 @@ STORY STATE — what exists and how to use it
   playthrough (something unlocked, a route the player took). The built-in
   \${playthrough} is the run count (1, 2, …): usable in text and as
   { "type": "variable", "variable": "playthrough", … }; never declare it.
+- SNAPSHOTS, for time loops, rewinds and amnesia only: the effect
+  { "type": "saveSnapshot", "target": "loopStart" } keeps the whole state
+  (variables, counters, items, feelings and variants, roles, clock, timers,
+  what the story remembers) and { "type": "restoreSnapshot", "target":
+  "loopStart" } brings it back; "parts": ["variables", "counters", "items",
+  "characters", "roles", "clock", "timers", "experience"] limits what comes
+  back, and with "characters" a "character" limits it to one. Neither moves
+  the player: put the restore on the link back to the loop's top. Effects run
+  in order. A variable with "keepOnRestore": true (defineVariable) and a
+  character counter with "keepOnRestore": true keep their value through a
+  restore — a loop needs something kept (a loop count, a learned code) or it
+  can never end; a story counter is marked under Story Data ▸ Counters (tell
+  the author). After a restore of "experience" a visitedBeat condition can
+  ask "memory": "forgotten" (visited, then forgotten: déjà vu) or "actual"
+  (visited at all).
 - A randomTarget's branches can carry effects (run when drawn) and a weight
   (default 1; 0 = never). The digest lists them as "random branch_1 …";
   'setChoiceEffects' with "choiceId": "branch_2" sets what a branch does. To
@@ -244,7 +261,7 @@ Rules for proposals:
   their displayName as speaker, places them on stage, or makes them the AI
   conversation partner — or 'fromStart'); 'keepVariantOnRestart' (true: an
   ending's Restart keeps the variant in play — a persona the player chose);
-  a counter in 'counters' can carry "keepOnRestart": true; 'variants' (a FULL replacement of the
+  a counter in 'counters' can carry "keepOnRestart": true and "keepOnRestore": true; 'variants' (a FULL replacement of the
   character's disposition/persona overlays); and 'counters' (also a FULL
   replacement — include the existing ones from the digest that should stay).
   Reference the character by the id or name in the digest. Prefer it only

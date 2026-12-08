@@ -15,6 +15,7 @@
  * supplied, character ids resolve to display names ("Alex feels …"
  * instead of "char_alex feels …"). Fall-through is the raw ref.
  */
+import { SNAPSHOT_PART_LABELS } from '../utils/snapshotUse';
 import { selfFeelingLabel, type Effect } from '@asaps/core';
 
 interface CharacterRef {
@@ -153,6 +154,18 @@ export function summarizeChoiceEffects(
       }
       case 'removeInventory': {
         if (e.target) inventory.push(`−${e.target}`);
+        break;
+      }
+      case 'saveSnapshot': {
+        if (e.target) bookmarks.push(`save snapshot "${e.target}"`);
+        break;
+      }
+      case 'restoreSnapshot': {
+        if (e.target) {
+          const parts = Array.isArray(e.parts) && e.parts.length > 0
+            ? ` (${e.parts.map((part) => SNAPSHOT_PART_LABELS[part]?.label.toLowerCase() ?? part).join(', ')})` : '';
+          bookmarks.push(`restore snapshot "${e.target}"${parts}`);
+        }
         break;
       }
       case 'bookmarkAffectState': {

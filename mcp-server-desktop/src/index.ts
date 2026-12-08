@@ -717,6 +717,7 @@ const injectStoryTool: Tool = {
                   name: { type: 'string', description: 'Internal name (e.g. "trust")' },
                   displayName: { type: 'string', description: 'Label shown on the meter (e.g. "Trust")' },
                   keepOnRestart: { type: 'boolean', description: 'true: an ending\'s Restart keeps this counter\'s value instead of resetting it (carry-over between playthroughs).' },
+                  keepOnRestore: { type: 'boolean', description: 'true: a restoreSnapshot effect leaves this counter at its current value instead of bringing back the saved one (what survives a time loop\'s rewind).' },
                   value: { type: 'number', description: 'Starting value. Ignored when "source" is set.' },
                   min: {
                     type: 'number',
@@ -829,7 +830,7 @@ const injectStoryTool: Tool = {
         type: 'array',
         description:
           'Story variables to declare (Story Data ▸ Variables): [{ "name", "initialValue", "description"? }]. ' +
-          'Story counters need no declaration (the first counter effect creates them); counters shown as a ' +
+          'Story counters need no declaration (they start at 0; see storyCounters for another start); counters shown as a ' +
           'character\'s meter belong on that character.',
         items: {
           type: 'object',
@@ -837,7 +838,24 @@ const injectStoryTool: Tool = {
             name: { type: 'string' },
             initialValue: { description: 'Starting value (string, number or boolean)' },
             keepOnRestart: { type: 'boolean', description: 'true: survives an ending\'s Restart instead of going back to initialValue. The built-in ${playthrough} (run count 1, 2, …) needs no declaration.' },
+            keepOnRestore: { type: 'boolean', description: 'true: a restoreSnapshot effect leaves this variable at its current value (what a time traveller still knows after the rewind). A time loop needs something kept, or it can never end.' },
             description: { type: 'string' },
+          },
+          required: ['name'],
+        },
+      },
+      storyCounters: {
+        type: 'array',
+        description:
+          'Settings for STORY counters (counters that belong to no character): [{ "name", "initialValue"?, "keepOnRestore"? }]. ' +
+          'Only needed for a counter that starts at something other than 0, or that must survive a restoreSnapshot; ' +
+          'every other story counter needs no entry.',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            initialValue: { type: 'number', description: 'The value the counter starts at (default 0), also after an ending\'s reset. Use it instead of a Set Counter beat at the start.' },
+            keepOnRestore: { type: 'boolean', description: 'true: a restoreSnapshot effect leaves this counter at its current value (e.g. a time loop\'s lap count).' },
           },
           required: ['name'],
         },
@@ -1079,7 +1097,7 @@ async function handleGetAffectGuide(args: any): Promise<any> {
 }
 
 async function handleInjectStory(args: any): Promise<any> {
-  const { metadata, beats, connections, characters, suggestedTheme, variables, clusters } = args;
+  const { metadata, beats, connections, characters, suggestedTheme, variables, storyCounters, clusters } = args;
 
   // Log injection attempt with timestamp for debugging duplicates
   const injectionTimestamp = new Date().toISOString();
@@ -1136,6 +1154,7 @@ async function handleInjectStory(args: any): Promise<any> {
         characters: characters || [],
         suggestedTheme: suggestedTheme || undefined,
         variables: variables || undefined,
+        storyCounters: storyCounters || undefined,
         clusters: clusters || undefined,
       }),
     });

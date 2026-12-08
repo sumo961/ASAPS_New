@@ -97,6 +97,7 @@ const Section: React.FC<Props> = ({ story, analyzer, arrivals, hubBeats, flagged
   }, [beats, characters, arrivals, hubBeats, flaggedBeats, incoming, analyzer, speakerNames]);
   const digest = useMemo(() => buildStoryDigest({
     title: story.getMetadata().title, beats: story.getAllBeats() as any, characters: characters as any,
+    storyCounters: (story as any).getSettings?.()?.counters,
   }, { maxChars: 60000 }), [story, characters]);
 
   const pending = useMemo(() => pendingCandidates(candidates, store), [candidates, store]);

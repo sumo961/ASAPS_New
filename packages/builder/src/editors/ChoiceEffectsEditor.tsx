@@ -11,6 +11,8 @@ import { DEFAULT_EFFECT_TEMPLATES, findEffectTemplate } from './effectTemplates'
 import { summarizeChoiceEffects } from './summarizeChoiceEffects';
 import { useProjectRoles, roleOptionLabel } from '../contexts/RolesContext';
 import { ImageAssetField } from '../components/assets/ImageAssetField';
+import { useSnapshotUse } from '../contexts/SnapshotNamesContext';
+import { ALL_SNAPSHOT_PARTS, SNAPSHOT_PART_LABELS } from '../utils/snapshotUse';
 
 type EffectType = Effect['type'];
 
@@ -43,6 +45,9 @@ const EFFECT_TYPE_LABELS: Record<EffectType, string> = {
   bookmarkAffectState: 'Bookmark Affect State',
   // Fill a cast role (Characters ▸ Roles) with a character.
   castRole: 'Cast Role',
+  // Keep the whole story state under a name / bring it back (time loops).
+  saveSnapshot: 'Save Snapshot',
+  restoreSnapshot: 'Restore Snapshot',
 };
 
 interface ChoiceEffectsEditorProps {
@@ -113,7 +118,8 @@ export const ChoiceEffectsEditor: React.FC<ChoiceEffectsEditorProps> = ({
 
   const variableOptions: DropdownOption[] = availableVariables.map(v => ({
     name: v.name,
-    displayName: v.description ? `${v.name} (${v.description})` : v.name,
+    displayName: v.name,
+    description: v.description,
   }));
 
   const inventoryOptions: DropdownOption[] = availableInventoryItems.map(i => ({
@@ -122,8 +128,19 @@ export const ChoiceEffectsEditor: React.FC<ChoiceEffectsEditorProps> = ({
     characterName: i.characterName,
   }));
 
+  const readSnapshotUse = useSnapshotUse();
   const getTargetOptions = (type: EffectType): DropdownOption[] => {
     switch (type) {
+      case 'saveSnapshot':
+      case 'restoreSnapshot': {
+        // Names the story already uses; a restore offers the saved ones first.
+        const use = readSnapshotUse();
+        const here = effects.filter((e) => e.type === 'saveSnapshot' && e.target).map((e) => e.target as string);
+        const names = type === 'restoreSnapshot'
+          ? [...new Set([...use.saved, ...here])]
+          : [...new Set([...use.saved, ...use.restored, ...here])];
+        return names.map((name) => ({ name, displayName: name }));
+      }
       case 'incrementCounter':
       case 'setCounter':
         return counterOptions;
@@ -250,6 +267,14 @@ export const ChoiceEffectsEditor: React.FC<ChoiceEffectsEditorProps> = ({
             onChange={(e) => {
               const newType = e.target.value as EffectType;
               const updates: Partial<Effect> = { type: newType };
+              // Parts belong to Restore Snapshot alone.
+              if (newType !== 'restoreSnapshot') updates.parts = undefined;
+              if (newType === 'saveSnapshot' || newType === 'restoreSnapshot') {
+                const wasSnapshot = effect.type === 'saveSnapshot' || effect.type === 'restoreSnapshot';
+                updates.value = undefined;
+                updates.character = undefined;
+                if (!wasSnapshot) updates.target = '';
+              }
               if (newType !== 'addInventory' && newType !== 'removeInventory') updates.itemImage = undefined;
               // Reset value for inventory types (no value needed)
               if (newType === 'addInventory' || newType === 'removeInventory') {
@@ -500,6 +525,52 @@ export const ChoiceEffectsEditor: React.FC<ChoiceEffectsEditorProps> = ({
               </div>
             </>
           )}
+          {effect.type === 'restoreSnapshot' && (() => {
+            const chosen = Array.isArray(effect.parts) ? effect.parts.filter((p) => ALL_SNAPSHOT_PARTS.includes(p)) : [];
+            const everything = chosen.length === 0;
+            const has = (p: (typeof ALL_SNAPSHOT_PARTS)[number]) => everything || chosen.includes(p);
+            return (
+              <div className="basis-full flex flex-wrap items-center gap-x-3 gap-y-1 pl-1 text-xs text-gray-600" data-testid="restore-snapshot-parts">
+                <label className="flex items-center gap-1 font-medium" title="Bring back the whole saved state. Untick to choose what comes back.">
+                  <input
+                    type="checkbox"
+                    checked={everything}
+                    onChange={(e) => updateEffect(index, { parts: e.target.checked ? undefined : [...ALL_SNAPSHOT_PARTS] })}
+                  />
+                  Everything
+                </label>
+                {!everything && ALL_SNAPSHOT_PARTS.map((part) => (
+                  <label key={part} className="flex items-center gap-1" title={SNAPSHOT_PART_LABELS[part].help}>
+                    <input
+                      type="checkbox"
+                      checked={chosen.includes(part)}
+                      // The last one stays: no parts at all would mean everything.
+                      disabled={chosen.length === 1 && chosen.includes(part)}
+                      onChange={(e) => {
+                        const next = ALL_SNAPSHOT_PARTS.filter((p) => (p === part ? e.target.checked : chosen.includes(p)));
+                        updateEffect(index, { parts: next, ...(next.includes('characters') ? {} : { character: undefined }) });
+                      }}
+                    />
+                    {SNAPSHOT_PART_LABELS[part].label}
+                  </label>
+                ))}
+                {has('characters') && characterOptions.length > 0 && (
+                  <label className="flex items-center gap-1" title="Bring back the feelings and variant of one character only; everyone else stays as they are now. Counters and items are not limited by this.">
+                    Characters:
+                    <select
+                      value={effect.character || ''}
+                      onChange={(e) => updateEffect(index, { character: e.target.value || undefined })}
+                      className="px-1.5 py-0.5 text-xs border rounded bg-white"
+                      data-testid="restore-snapshot-character"
+                    >
+                      <option value="">all of them</option>
+                      {characterOptions.map((c) => <option key={c.name} value={c.name}>{c.displayName || c.name}</option>)}
+                    </select>
+                  </label>
+                )}
+              </div>
+            );
+          })()}
           {effect.type === 'setCharacterVariant' && (
             <input
               type="text"

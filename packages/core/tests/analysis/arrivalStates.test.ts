@@ -116,3 +116,38 @@ describe('differences the story starts with', () => {
     expect(describeArrivalDifferences(byWay)).toEqual(['with or without notebook']);
   });
 });
+
+describe('arrivals that differ in what was saved (2026-12-08)', () => {
+  // Both ways arrive at 'door' with x = 'z'; the snapshot they saved differs.
+  const saved = () => story([
+    { id: 'start', type: 'multiChoice', parameters: { question: '?', choices: [
+      { id: 'a', text: 'A', target: 'keep', effects: [{ type: 'setVariable', target: 'x', value: 'a' }] },
+      { id: 'b', text: 'B', target: 'keep', effects: [{ type: 'setVariable', target: 'x', value: 'b' }] },
+    ] } },
+    { id: 'keep', type: 'infoText', parameters: { text: 'k' }, connections: [{ targetId: 'door', effects: [
+      { type: 'saveSnapshot', target: 'top' }, { type: 'setVariable', target: 'x', value: 'z' },
+    ] }] },
+    { id: 'door', type: 'infoText', parameters: { text: 'd' }, connections: [{ targetId: 'end', effects: [{ type: 'restoreSnapshot', target: 'top' }] }] },
+    end('end'),
+  ]);
+
+  it('are kept apart, and the difference is named', () => {
+    const s = saved();
+    const door = arrivalStates(new StateSimulationAnalyzer(s).analyzeRaw()).get('door')!;
+    expect(door).toHaveLength(2);
+    expect(describeArrivalDifferences(door)).toEqual(['in the snapshot "top", x: a / b']);
+  });
+
+  it('a snapshot only some arrivals have is "with or without" it', () => {
+    const s = story([
+      { id: 'start', type: 'multiChoice', parameters: { question: '?', choices: [
+        { id: 'a', text: 'Save', target: 'door', effects: [{ type: 'saveSnapshot', target: 'top' }] },
+        { id: 'b', text: 'Go on', target: 'door' },
+      ] } },
+      { id: 'door', type: 'infoText', parameters: { text: 'd' }, connections: [{ targetId: 'end', effects: [{ type: 'restoreSnapshot', target: 'top' }] }] },
+      end('end'),
+    ]);
+    const door = arrivalStates(new StateSimulationAnalyzer(s).analyzeRaw()).get('door')!;
+    expect(describeArrivalDifferences(door)).toEqual(['with or without the snapshot "top"']);
+  });
+});

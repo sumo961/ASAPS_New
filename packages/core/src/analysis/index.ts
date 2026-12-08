@@ -69,7 +69,7 @@ export type {
 } from './StoryWarnings';
 
 // Collapsed path tree view
-export { buildPathTree } from './PathTree';
+export { buildPathTree, RESTORED_STATE_EFFECT } from './PathTree';
 export type {
   PathTreeNode,
   PathTreeBranch,

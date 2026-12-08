@@ -74,3 +74,53 @@ describe('role findings: order and AI partners', () => {
     expect(analyzeRoleFindings([{ ...conv, parameters: { ...conv.parameters, npcPersonality: 'Tired.' } }], roles, withDesc, null)).toEqual([]);
   });
 });
+
+describe('a Restore Snapshot that brings back roles (2026-12-08)', () => {
+  const link = (id: string, to: string, effects?: any[], extra: any = {}) =>
+    ({ id, name: id, type: 'infoText', parameters: { text: id }, connections: [{ targetId: to, ...(effects ? { effects } : {}) }], ...extra });
+  const cast = { type: 'castRole', target: 'confidant', character: 'char_b' };
+  const save = { type: 'saveSnapshot', target: 'top' };
+  // save, then cast, then restore, then the role is used.
+  const loop = (restore: any) => [
+    link('start', 'pick', [save]),
+    link('pick', 'rewind', [cast]),
+    link('rewind', 'talk', [restore]),
+    { ...link('talk', 'end'), speaker: '@confidant' },
+    { id: 'end', name: 'end', type: 'endScreen', parameters: { message: 'e' } },
+  ];
+  const problems = (beats: any[], r: any[] = roles) =>
+    analyzeRoleFindings(beats, r, chars, 'start').map((x) => `${x.problem}@${x.beatId}`).sort();
+
+  it('names the casting it undoes, and the role read uncast after it', () => {
+    const f = analyzeRoleFindings(loop({ type: 'restoreSnapshot', target: 'top' }), roles, chars, 'start');
+    expect(f.map((x) => `${x.problem}@${x.beatId}`).sort()).toEqual(['before-cast@talk', 'recast@rewind']);
+    const recast = f.find((x) => x.problem === 'recast')!;
+    expect(recast.message).toContain('"top"');
+    expect(recast.message).toContain('"pick"');
+    expect(f.find((x) => x.problem === 'before-cast')!.message).toContain('Ana');
+  });
+
+  it('says nothing when the restore leaves roles out', () => {
+    expect(problems(loop({ type: 'restoreSnapshot', target: 'top', parts: ['variables', 'counters'] }))).toEqual([]);
+  });
+
+  it('says nothing when the role was cast before the snapshot was saved', () => {
+    const beats = [
+      link('start', 'saved', [cast]),
+      link('saved', 'rewind', [save]),
+      link('rewind', 'talk', [{ type: 'restoreSnapshot', target: 'top' }]),
+      { ...link('talk', 'end'), speaker: '@confidant' },
+      { id: 'end', name: 'end', type: 'endScreen', parameters: { message: 'e' } },
+    ];
+    expect(problems(beats)).toEqual([]);
+  });
+
+  it('says nothing about a snapshot with another name', () => {
+    expect(problems(loop({ type: 'restoreSnapshot', target: 'other' }))).toEqual([]);
+  });
+
+  it('a role that can be recast is not called a recast, but is still read uncast', () => {
+    const recastable = [{ id: 'confidant', candidates: ['char_a', 'char_b'], recastable: true }];
+    expect(problems(loop({ type: 'restoreSnapshot', target: 'top' }), recastable)).toEqual(['before-cast@talk']);
+  });
+});

@@ -945,6 +945,22 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({
                 />
                 <span className="text-gray-600">Keep across restarts</span>
               </label>
+              <label
+                className="flex items-center gap-2 text-sm"
+                title="When a Restore Snapshot effect brings back the counters, this one keeps the value it has now instead of going back to the saved one."
+              >
+                <input
+                  type="checkbox"
+                  checked={!!counter.keepOnRestore}
+                  onChange={(e) => {
+                    const newCounters = [...editedCharacter.counters];
+                    newCounters[index] = { ...counter, keepOnRestore: e.target.checked || undefined };
+                    setEditedCharacter({ ...editedCharacter, counters: newCounters });
+                  }}
+                  className="rounded border-gray-300"
+                />
+                <span className="text-gray-600">Keep when a snapshot is restored</span>
+              </label>
               {counter.showLevelMeter && (
                 <>
                   <div className="flex items-center gap-2">

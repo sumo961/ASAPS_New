@@ -18,6 +18,25 @@ import type { GlobalSettings } from '../storage/types';
  * state/ref write. Returns the merged settings, or `null` when there is
  * nothing to add (so callers can skip the state update entirely).
  */
+/**
+ * A generated story's "storyCounters" ([{ name, initialValue?, keepOnRestore? }])
+ * as the project stores them (settings.counters). Entries that say nothing
+ * (no start, no mark) are dropped: a story counter needs no entry to exist.
+ */
+export function generatedStoryCounters(raw: unknown): NonNullable<GlobalSettings['counters']> {
+  if (!Array.isArray(raw)) return [];
+  const out = new Map<string, NonNullable<GlobalSettings['counters']>[number]>();
+  for (const c of raw) {
+    const name = typeof c === 'string' ? c.trim() : typeof c?.name === 'string' ? c.name.trim() : '';
+    if (!name || out.has(name)) continue;
+    const start = typeof c?.initialValue === 'number' && Number.isFinite(c.initialValue) ? c.initialValue : undefined;
+    const kept = c?.keepOnRestore === true;
+    if (start === undefined && !kept) continue;
+    out.set(name, { name, ...(start !== undefined ? { initialValue: start } : {}), ...(kept ? { keepOnRestore: true } : {}) });
+  }
+  return [...out.values()];
+}
+
 export function mergeGeneratedVariables(
   base: GlobalSettings,
   storyVariables: unknown,
@@ -29,7 +48,7 @@ export function mergeGeneratedVariables(
 
   const generated = storyVariables
     .filter(
-      (v: any): v is { name: string; initialValue?: unknown; description?: unknown; keepOnRestart?: unknown } =>
+      (v: any): v is { name: string; initialValue?: unknown; description?: unknown; keepOnRestart?: unknown; keepOnRestore?: unknown } =>
         v && typeof v.name === 'string' && v.name.trim().length > 0,
     )
     .map((v) => {
@@ -41,6 +60,7 @@ export function mergeGeneratedVariables(
           v.initialValue ?? (t === 'boolean' ? false : t === 'number' ? 0 : ''),
         description: typeof v.description === 'string' ? v.description : undefined,
         ...(v.keepOnRestart === true ? { keepOnRestart: true } : {}),
+        ...(v.keepOnRestore === true ? { keepOnRestore: true } : {}),
       };
     });
 

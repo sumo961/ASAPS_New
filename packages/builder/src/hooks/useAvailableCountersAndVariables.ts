@@ -180,15 +180,15 @@ export function useAvailableCountersAndVariables(
 ): {
   counters: AvailableCounter[];
   variables: AvailableVariable[];
-  allNumericOptions: { name: string; label: string; type: 'counter' | 'variable' }[];
-  allStringOptions: { name: string; label: string; type: 'variable' }[];
+  allNumericOptions: { name: string; label: string; description?: string; type: 'counter' | 'variable' }[];
+  allStringOptions: { name: string; label: string; description?: string; type: 'variable' }[];
 } {
   const counters = useAvailableCounters(characters);
   const variables = useAvailableVariables(globalSettings);
 
   // All numeric options: counters + number-type variables
   const allNumericOptions = useMemo(() => {
-    const options: { name: string; label: string; type: 'counter' | 'variable' }[] = [];
+    const options: { name: string; label: string; description?: string; type: 'counter' | 'variable' }[] = [];
 
     // Add all counters
     counters.forEach((c) => {
@@ -205,7 +205,8 @@ export function useAvailableCountersAndVariables(
       .forEach((v) => {
         options.push({
           name: v.name,
-          label: v.description ? `${v.name} (${v.description})` : v.name,
+          label: v.name,
+          description: v.description,
           type: 'variable',
         });
       });
@@ -219,7 +220,8 @@ export function useAvailableCountersAndVariables(
       .filter((v) => v.type === 'string')
       .map((v) => ({
         name: v.name,
-        label: v.description ? `${v.name} (${v.description})` : v.name,
+        label: v.name,
+          description: v.description,
         type: 'variable' as const,
       }));
   }, [variables]);

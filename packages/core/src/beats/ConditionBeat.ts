@@ -32,6 +32,8 @@ export class ConditionBeat extends Beat {
   public compareVariable?: string; // Variable name when compareSource is 'variable'
   // VisitedBeat-specific parameter
   public beatId?: string;
+  /** visitedBeat only: which record counts (see Condition.memory). */
+  public memory?: 'experienced' | 'actual' | 'forgotten';
   // FictionalTime-specific parameters
   public timeYear?: number;
   public timeMonth?: number;
@@ -138,6 +140,7 @@ export class ConditionBeat extends Beat {
     this.compareVariable = conditionObj.compareVariable || (params as any).compareVariable || (config as any).compareVariable;
     // VisitedBeat-specific parameter
     this.beatId = conditionObj.beatId || params.beatId || (config as any).beatId;
+    this.memory = conditionObj.memory || (params as any).memory || (config as any).memory;
     // FictionalTime-specific parameters
     this.timeYear = conditionObj.timeYear ?? params.timeYear ?? (config as any).timeYear;
     this.timeMonth = conditionObj.timeMonth ?? params.timeMonth ?? (config as any).timeMonth;
@@ -225,6 +228,7 @@ export class ConditionBeat extends Beat {
         break;
       case 'visitedBeat':
         condition.beatId = this.beatId || this.variableName;
+        if (this.memory === 'actual' || this.memory === 'forgotten') condition.memory = this.memory;
         break;
       case 'fictionalTime':
         condition.compareTime = {
@@ -354,6 +358,7 @@ export class ConditionBeat extends Beat {
       compareSource: this.compareSource,
       compareVariable: this.compareVariable,
       beatId: this.beatId,
+      ...(this.memory ? { memory: this.memory } : {}),
       timeYear: this.timeYear,
       timeMonth: this.timeMonth,
       timeDay: this.timeDay,
@@ -542,6 +547,11 @@ export class ConditionBeat extends Beat {
       this.beatId = params.beatId;
     } else if (conditionObj.beatId !== undefined) {
       this.beatId = conditionObj.beatId;
+    }
+    if ((params as any).memory !== undefined) {
+      this.memory = (params as any).memory || undefined;
+    } else if (conditionObj.memory !== undefined) {
+      this.memory = conditionObj.memory || undefined;
     }
 
     // FictionalTime parameters

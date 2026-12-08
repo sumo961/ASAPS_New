@@ -18,7 +18,8 @@ import { arrivalKey, type BeatArrival } from './arrivalStates';
 import type { Story } from '../engine/Story';
 import { alignForComparison, counterComparisonValue, isTextForCounter } from '../engine/variableValues';
 import type { Beat } from '../beats/Beat';
-import type { Connection, Condition } from '../types';
+import type { Connection, Condition, SnapshotPart } from '../types';
+import { SNAPSHOT_PARTS } from '../types';
 import { defaultTargetIsLive } from '../beats/Beat';
 import { analysisLinks, isChoiceBeatType, EXTRA_LINK } from './analysisLinks';
 import { StoryContext, PLAYTHROUGH_VARIABLE, type SerializedStoryState } from '../engine/StoryContext';
@@ -62,6 +63,32 @@ export interface SimulationState {
   /** Feeling effects not yet applied to `runtime` — flushed at the next
    *  runtime session (usually the next beat's tick), one session per step. */
   pendingRuntime?: any[];
+  /**
+   * States kept by `saveSnapshot`, by name: only names some beat restores
+   * (a snapshot nobody restores changes nothing). Never changed once stored.
+   */
+  snapshots?: Map<string, SimulationSnapshot>;
+  /**
+   * Beats that were entered but that a restore of 'experience' (or a Replay
+   * that clears the visit record and keeps the history) took out of
+   * `visitedBeats`: StoryContext's actual history minus what is remembered.
+   * Followed only when a visited-beat condition asks (`memory`).
+   */
+  forgotten?: Set<string>;
+  /** How many `restoreSnapshot` effects ran on the way here, and the parts
+   *  they named: lets a caller see that a step restored, whatever was saved. */
+  restoreCount?: number;
+  restoredParts?: Set<SnapshotPart>;
+}
+
+/** What `saveSnapshot` keeps of a simulated state (StoryContext.StorySnapshot). */
+export interface SimulationSnapshot {
+  variables: Map<string, string | number | boolean>;
+  counters: Map<string, number>;
+  inventory: Map<string, Set<string>>;
+  itemCounts?: Map<string, number>;
+  visitedBeats: Set<string>;
+  runtime?: Partial<SerializedStoryState>;
 }
 
 /**
@@ -164,6 +191,9 @@ function cloneState(state: SimulationState): SimulationState {
     ...(state.itemCounts ? { itemCounts: new Map(state.itemCounts) } : {}),
     runtime: state.runtime,
     pendingRuntime: state.pendingRuntime ? [...state.pendingRuntime] : undefined,
+    ...(state.snapshots ? { snapshots: new Map(state.snapshots) } : {}),
+    ...(state.forgotten ? { forgotten: new Set(state.forgotten) } : {}),
+    ...(state.restoreCount ? { restoreCount: state.restoreCount, restoredParts: new Set(state.restoredParts) } : {}),
   };
 }
 
@@ -240,6 +270,14 @@ export function hashState(state: SimulationState): string {
     if (e?.type === 'castRole' && e.target && e.character) holders[String(e.target).replace(/^@/, '')] = e.character;
   }
   for (const role of Object.keys(holders).sort()) parts.push(`r:${role}=${holders[role]}`);
+
+  // What a later restoreSnapshot would bring back: two arrivals alike now
+  // but with different saved states are different stories.
+  if (state.snapshots?.size) {
+    for (const name of [...state.snapshots.keys()].sort()) {
+      parts.push(`s:${name}={${hashState({ ...state.snapshots.get(name)!, pendingRuntime: undefined })}}`);
+    }
+  }
 
   return parts.join('|');
 }
@@ -358,7 +396,11 @@ function factsRead(c: any): string[] {
   const name = c.variableName || c.variable || c.left;
   switch (c.type) {
     case 'variable': return name ? [`v\u0001${name}`] : [];
-    case 'visitedBeat': { const id = c.beatId || c.value; return id ? [`b\u0001${id}`] : []; }
+    case 'visitedBeat': {
+      // "Really happened" / "happened but forgotten": not followed here.
+      if (c.memory === 'actual' || c.memory === 'forgotten') return ['*'];
+      const id = c.beatId || c.value; return id ? [`b\u0001${id}`] : [];
+    }
     case 'inventory': {
       // A threshold read from a variable or counter: not followed.
       if (c.compareVariable || typeof c.quantityValue === 'string') return ['*'];
@@ -457,6 +499,16 @@ export class StateSimulationAnalyzer {
     const defs = (this.story as any).getSettings?.()?.variables;
     for (const def of Array.isArray(defs) ? defs : []) {
       if (def?.name && def.defaultValue !== undefined && def.defaultValue !== '') state.variables.set(def.name, def.defaultValue);
+    }
+    // Story counters with a "Starts at" (StoryContext.seedStoryCounters); a
+    // name one character owns is that character's counter, seeded below.
+    const counterDefs = (this.story as any).getSettings?.()?.counters;
+    for (const def of Array.isArray(counterDefs) ? counterDefs : []) {
+      const start = Number(def?.initialValue);
+      if (!def?.name || def.initialValue === undefined || def.initialValue === null || !Number.isFinite(start) || start === 0) continue;
+      const owners = this.characters().filter((c) => Array.isArray(c?.counters) && c.counters.some((k: any) => k?.name === def.name));
+      if (owners.length === 1) continue;
+      state.counters.set(def.name, start);
     }
     for (const char of this.characters()) {
       // Characters start with the items listed on them (the runtime hands
@@ -1448,6 +1500,13 @@ export class StateSimulationAnalyzer {
           if (f && f.a === 1 && f.b === 0) continue;
           change.set(k, f);
         }
+        // A restore of counters on this step: from the made-up state it had
+        // nothing saved to bring back, so the runs above show no change.
+        // Really each counter goes to whatever it was at some save: unknown.
+        if (runs.some((o) => o.restoredParts?.has('counters'))) {
+          const kept = this.snapshotUse().keptCounters;
+          for (const k of order) if (!kept.has(k)) change.set(k, null);
+        }
         counterSteps.set(id, change);
       }
       let facts: ReadonlyMap<string, unknown> = from.facts;
@@ -1465,6 +1524,16 @@ export class StateSimulationAnalyzer {
             known.set(k, !same || outs[0] === STAND_IN ? ANY_VALUE
               : typedBeat(beat) && k[0] === 'v' && !Object.is(outs[0], before) ? ANY_VALUE
                 : outs[0]);
+          }
+          // The same for the facts a restore on this step brings back.
+          const restoredHere = new Set<SnapshotPart>();
+          for (const o of runs) o.restoredParts?.forEach((part) => restoredHere.add(part));
+          if (restoredHere.size > 0) {
+            const keptVariables = this.snapshotUse().keptVariables;
+            for (const k of track) {
+              const part: SnapshotPart = k[0] === 'v' ? 'variables' : k[0] === 'b' ? 'experience' : 'items';
+              if (restoredHere.has(part) && !(k[0] === 'v' && keptVariables.has(k.slice(2)))) known.set(k, ANY_VALUE);
+            }
           }
           factSteps.set(cacheKey, known);
         }
@@ -1989,7 +2058,22 @@ export class StateSimulationAnalyzer {
     let buckets: Array<Array<(typeof stack)[number]>> = [];
     let relevant: (beatId: string, state: SimulationState) => string = (_id, state) => hashState(state);
     const pathState = this.stateThatDecidesGates(new Map(this.story.getAllBeats().map((b) => [b.id, 0])));
+    // How many restores the frame being played has behind it, and the
+    // situations a restore has already led to (see enqueue).
+    let restoresBefore = 0;
+    const restoredInto = new Set<string>();
     const enqueue = (f: (typeof stack)[number]) => {
+      // The step restored a snapshot: the story is back at an earlier state,
+      // so choices already taken on this path are open again and a state
+      // seen before the restore is no cycle. Once per situation it leads to,
+      // or a loop that restores on every lap would never end.
+      if ((f.state.restoreCount ?? 0) > restoresBefore) {
+        const lap = `${f.beatId}|${pathState(f.beatId, f.state)}`;
+        if (!restoredInto.has(lap)) {
+          restoredInto.add(lap);
+          f = { ...f, visitedStates: new Set<string>(), takenChoicesPerBeat: new Map<string, Set<number>>() };
+        }
+      }
       // A route that stops the story has nothing left to explore, so it needs no
       // place in the queue. Queued, it was lost whenever the budget ran out first,
       // and a stop on a beat other paths had passed through was never reported.
@@ -2181,6 +2265,7 @@ export class StateSimulationAnalyzer {
         continue;
       }
       seenBeats.add(beat.id);
+      restoresBefore = frame.state.restoreCount ?? 0;
 
       // Check for loop: same beat + same state + same taken choices = no progress possible
       // We include takenChoicesPerBeat in the key because different choices taken
@@ -2559,7 +2644,14 @@ export class StateSimulationAnalyzer {
           if (typeof c.quantityValue === 'string') out.push(`v\u0001${c.quantityValue.replace(/^\$/, '')}`);
           return out;
         }
-        case 'visitedBeat': { const id = c.beatId || c.value; return id ? [`b\u0001${id}`] : []; }
+        case 'visitedBeat': {
+          const id = c.beatId || c.value;
+          if (!id) return [];
+          // 'a' = it really happened, whatever is remembered.
+          return c.memory === 'actual' ? [`a\u0001${id}`]
+            : c.memory === 'forgotten' ? [`a\u0001${id}`, `b\u0001${id}`]
+              : [`b\u0001${id}`];
+        }
         default: return ['*'];
       }
     };
@@ -2581,6 +2673,9 @@ export class StateSimulationAnalyzer {
           for (const list of step.unless ?? []) read(list);
         }
       }
+      // A restore here brings back what was saved under that name: what the
+      // gates ahead read IN the saved state decides what happens after it.
+      for (const name of this.restoresIn(beat)) own.add(`s\u0001${name}`);
       reads.set(beat.id, own);
       next.set(beat.id, links.map((c) => c.targetId).filter((id) => distance.has(id)));
     }
@@ -2600,12 +2695,16 @@ export class StateSimulationAnalyzer {
       ahead.set(start, list);
       return list;
     };
-    return (beatId, state) => {
-      const names = aheadOf(beatId);
-      if (names.includes('*')) return hashState(state);
-      return names.map((n) => {
+    const project = (names: string[], state: SimulationState | SimulationSnapshot, live?: SimulationState): string =>
+      names.map((n) => {
         const name = n.slice(2);
         switch (n[0]) {
+          case 's': {
+            if (!live) return '';
+            const saved = live.snapshots?.get(name);
+            return saved ? `${n}={${project(names, saved)}}` : `${n}=none`;
+          }
+          case 'a': return live && (live.visitedBeats.has(name) || live.forgotten?.has(name)) ? n : '';
           case 'v': return `${n}=${state.variables.get(name)}`;
           case 'c': {
             const value = state.counters.get(name) ?? 0;
@@ -2617,11 +2716,71 @@ export class StateSimulationAnalyzer {
             if (limit && way === 'down' && value < limit.low) return `${n}=below`;
             return `${n}=${value}`;
           }
-          case 'i': return `${n}=${itemQuantity(state, 'player', name)}`;
+          case 'i': return `${n}=${itemQuantity(state as SimulationState, 'player', name)}`;
           default: return state.visitedBeats.has(name) ? n : '';
         }
       }).join('|');
+    return (beatId, state) => {
+      const names = aheadOf(beatId);
+      if (names.includes('*')) return hashState(state);
+      return project(names, state, state);
     };
+  }
+
+  /** The snapshot names this beat's effects restore (choices, lines, links, its own). */
+  private restoresIn(beat: Beat): string[] {
+    const names: string[] = [];
+    const walk = (o: any): void => {
+      if (Array.isArray(o)) { o.forEach(walk); return; }
+      if (!o || typeof o !== 'object') return;
+      if (o.type === 'restoreSnapshot' && typeof o.target === 'string' && o.target) names.push(o.target);
+      for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v);
+    };
+    walk([(beat as any).getParameters?.(), (beat as any).connections, (beat as any).affectEffects?.()]);
+    return names;
+  }
+
+  /**
+   * How the story uses snapshots, read once: the names it restores, the
+   * parts those restores can bring back, the beats a visited-beat condition
+   * asks about by `memory`, and what is marked to survive a restore.
+   */
+  private snapshotUseCache?: {
+    restored: Set<string>; parts: Set<SnapshotPart>; memoryAsked: boolean;
+    keptVariables: Set<string>; keptCounters: Set<string>;
+  };
+  private snapshotUse() {
+    if (this.snapshotUseCache) return this.snapshotUseCache;
+    const restored = new Set<string>();
+    const parts = new Set<SnapshotPart>();
+    let memoryAsked = false;
+    const walk = (o: any): void => {
+      if (Array.isArray(o)) { o.forEach(walk); return; }
+      if (!o || typeof o !== 'object') return;
+      if (o.type === 'restoreSnapshot' && typeof o.target === 'string' && o.target) {
+        restored.add(o.target);
+        for (const part of this.partsOf(o)) parts.add(part);
+      }
+      if (o.type === 'visitedBeat' && (o.memory === 'actual' || o.memory === 'forgotten')) memoryAsked = true;
+      for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v);
+    };
+    for (const beat of this.story.getAllBeats()) {
+      walk([(beat as any).getParameters?.(), (beat as any).connections, (beat as any).requires, (beat as any).affectEffects?.()]);
+    }
+    const settings = (this.story as any).getSettings?.() ?? {};
+    const keptVariables = new Set<string>((settings.variables ?? []).filter((d: any) => d?.keepOnRestore && d.name).map((d: any) => d.name));
+    const keptCounters = new Set<string>((settings.counters ?? []).filter((d: any) => d?.keepOnRestore && d.name).map((d: any) => d.name));
+    for (const c of this.characters()) {
+      for (const d of Array.isArray(c?.counters) ? c.counters : []) if (d?.keepOnRestore && d.name) keptCounters.add(this.counterKey(c.id, d.name));
+    }
+    this.snapshotUseCache = { restored, parts, memoryAsked, keptVariables, keptCounters };
+    return this.snapshotUseCache;
+  }
+
+  /** The parts a restoreSnapshot effect brings back (none named = all), as the engine reads them. */
+  private partsOf(effect: any): SnapshotPart[] {
+    const asked = (Array.isArray(effect?.parts) ? effect.parts : []).filter((x: unknown) => (SNAPSHOT_PARTS as readonly string[]).includes(String(x)));
+    return asked.length > 0 ? asked : [...SNAPSHOT_PARTS];
   }
 
   /** Every beat some visited-beat condition in the story asks about. */
@@ -2898,6 +3057,12 @@ export class StateSimulationAnalyzer {
       }
       if (beat.type === 'inputText' && params.counter) note(params.counter, 'both');
     }
+    // A restore of counters can put any of them back to an earlier value,
+    // whichever way its own changes go. Not the ones marked to survive it.
+    const use = this.snapshotUse();
+    if (use.parts.has('counters')) {
+      for (const name of [...out.keys()]) if (!use.keptCounters.has(name)) out.set(name, 'both');
+    }
     return out;
   }
 
@@ -2940,7 +3105,17 @@ export class StateSimulationAnalyzer {
         next.inventory = fresh.inventory;
         next.itemCounts = fresh.itemCounts;
       }
-      if (all || p.resetVisitedTracking !== false) next.visitedBeats = new Set();
+      // The visit record cleared but the history kept: those beats really
+      // happened and are no longer remembered. History cleared: nothing did.
+      const clearsVisits = all || p.resetVisitedTracking !== false;
+      const clearsHistory = all || p.resetHistory !== false;
+      if (clearsHistory) next.forgotten = undefined;
+      else if (clearsVisits && this.snapshotUse().memoryAsked) {
+        next.forgotten = new Set([...(state.forgotten ?? []), ...state.visitedBeats]);
+      }
+      if (clearsVisits) next.visitedBeats = new Set();
+      // Only a full reset (StoryContext.reset) drops the saved snapshots.
+      if (all) next.snapshots = undefined;
       const keepsCast = this.characters().some((c) => c?.keepVariantOnRestart)
         || ((this.story as any).getSettings?.()?.roles ?? []).some((r: any) => r?.keepOnRestart);
       if ((all || p.resetCharacters !== false) && !keepsCast) {
@@ -3082,6 +3257,7 @@ export class StateSimulationAnalyzer {
   private applyBeatEffects(beat: Beat, state: SimulationState): SimulationState {
     const newState = cloneState(state);
     newState.visitedBeats.add(beat.id);
+    newState.forgotten?.delete(beat.id); // remembered again
 
     const params = beat.getParameters();
 
@@ -3472,6 +3648,22 @@ export class StateSimulationAnalyzer {
           }
           break;
         }
+        // Snapshots are followed here, never handed to the runtime: the one
+        // scratch context would keep them across every simulated branch.
+        case 'saveSnapshot':
+        case 'restoreSnapshot': {
+          const name = typeof effect.target === 'string' ? effect.target : '';
+          if (!name) break;
+          // Feelings changed so far must be in before they are saved / replaced.
+          if (runtimeEffects.length > 0) {
+            state.pendingRuntime = [...(state.pendingRuntime ?? []), ...runtimeEffects];
+            runtimeEffects.length = 0;
+          }
+          if (state.pendingRuntime?.length) this.withRuntime(state, () => undefined, false);
+          if (effect.type === 'saveSnapshot') this.saveSimSnapshot(state, name);
+          else this.restoreSimSnapshot(state, name, effect);
+          break;
+        }
         // Feelings and everything else the runtime owns (addSentiment,
         // nudgeMood, fireEmotion, setGoalStatus, setCharacterVariant,
         // bookmarkAffectState, addReflection, …): the runtime applies it.
@@ -3485,6 +3677,72 @@ export class StateSimulationAnalyzer {
     if (runtimeEffects.length > 0) state.pendingRuntime = [...(state.pendingRuntime ?? []), ...runtimeEffects];
   }
 
+
+  /** As StoryContext.saveSnapshot, for the names some beat restores. */
+  private saveSimSnapshot(state: SimulationState, name: string): void {
+    if (!this.snapshotUse().restored.has(name)) return;
+    const snap: SimulationSnapshot = {
+      variables: new Map(state.variables),
+      counters: new Map(state.counters),
+      inventory: new Map(Array.from(state.inventory.entries()).map(([k, v]) => [k, new Set(v)])),
+      ...(state.itemCounts ? { itemCounts: new Map(state.itemCounts) } : {}),
+      visitedBeats: new Set(state.visitedBeats),
+      runtime: state.runtime,
+    };
+    (state.snapshots ??= new Map()).set(name, snap);
+  }
+
+  /**
+   * As StoryContext.restoreSnapshot: the parts asked for go back to what was
+   * saved; what is marked keepOnRestore stays; the player is not moved.
+   * Clock and timers are not followed by path analysis.
+   */
+  private restoreSimSnapshot(state: SimulationState, name: string, effect: any): void {
+    const parts = this.partsOf(effect);
+    // Noted whether or not something was saved on this path: a caller that
+    // steps from a made-up state (counterRanges) has to know a restore ran.
+    state.restoreCount = (state.restoreCount ?? 0) + 1;
+    state.restoredParts = new Set([...(state.restoredParts ?? []), ...parts]);
+    const snap = state.snapshots?.get(name);
+    if (!snap) return; // the engine does nothing either
+    const use = this.snapshotUse();
+    const has = (part: SnapshotPart) => parts.includes(part);
+
+    if (has('variables')) {
+      const next = new Map(snap.variables);
+      // ${playthrough} is not a story variable in the engine: never rewound.
+      for (const kept of [...use.keptVariables, PLAYTHROUGH_VARIABLE]) {
+        if (state.variables.has(kept)) next.set(kept, state.variables.get(kept)!); else next.delete(kept);
+      }
+      state.variables = next;
+    }
+    if (has('counters')) {
+      const next = new Map(snap.counters);
+      for (const kept of use.keptCounters) {
+        if (state.counters.has(kept)) next.set(kept, state.counters.get(kept)!); else next.delete(kept);
+      }
+      state.counters = next;
+    }
+    if (has('items')) {
+      state.inventory = new Map(Array.from(snap.inventory.entries()).map(([k, v]) => [k, new Set(v)]));
+      state.itemCounts = snap.itemCounts ? new Map(snap.itemCounts) : undefined;
+    }
+    if (has('characters') && state.runtime && snap.runtime) {
+      const saved = snap.runtime as Record<string, any>;
+      this.withRuntime(state, (ctx) => ctx.restoreCharacterState(saved, effect.character || undefined), true);
+    }
+    if (has('roles') && state.runtime && (snap.runtime as any)?.roleHolders) {
+      state.runtime = { ...state.runtime, roleHolders: { ...(snap.runtime as any).roleHolders } } as any;
+    }
+    if (has('experience')) {
+      if (use.memoryAsked) {
+        const forgotten = new Set<string>();
+        for (const id of [...(state.forgotten ?? []), ...state.visitedBeats]) if (!snap.visitedBeats.has(id)) forgotten.add(id);
+        state.forgotten = forgotten;
+      }
+      state.visitedBeats = new Set(snap.visitedBeats);
+    }
+  }
 
   /**
    * Get condition from a condition beat
@@ -3545,7 +3803,12 @@ export class StateSimulationAnalyzer {
 
       case 'visitedBeat': {
         const beatId = condition.beatId || condition.value;
-        const visited = state.visitedBeats.has(beatId as string);
+        // As StoryContext.checkCondition: remembered, really happened, or
+        // happened but taken out of memory by a restore.
+        const memory = (condition as any).memory;
+        const remembered = state.visitedBeats.has(beatId as string);
+        const happened = remembered || !!state.forgotten?.has(beatId as string);
+        const visited = memory === 'actual' ? happened : memory === 'forgotten' ? happened && !remembered : remembered;
 
         if (operator === '==' || operator === 'contains') {
           return visited;

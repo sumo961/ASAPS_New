@@ -23,7 +23,7 @@ import type { Character } from '../types/character';
 import type { GlobalSettings } from '../storage/types';
 import { applyTreeLayoutToBeats } from './TreeLayoutAlgorithm';
 import { storyLinks as storyLinksOf, dedupeLinks } from './storyLinks';
-import { mergeGeneratedVariables, applyGeneratedRoles, inferUndeclaredRoles } from './generatedVariables';
+import { mergeGeneratedVariables, applyGeneratedRoles, inferUndeclaredRoles, generatedStoryCounters } from './generatedVariables';
 import { validateStoryLogic, formatLogicValidationResult } from './storyLogicValidator';
 import { themeToGlobalSettings } from '../themes/migration/GlobalSettingsAdapter';
 import { analyzeStoryFindings } from './generationReview';
@@ -309,6 +309,7 @@ export async function applyGeneratedStory(
   let settings = {
     ...current,
     variables: [],
+    counters: undefined,
     roles: [],
     debug: { ...((current as any).debug ?? {}), firstbeat: '' },
     hudOverlays: otherHuds,
@@ -318,6 +319,12 @@ export async function applyGeneratedStory(
     settings = mergedVars;
     deps.commitGlobalSettings(settings);
     console.log(`[applyGeneratedStory] Wired ${settings.variables?.length ?? 0} variable(s) into globalSettings.variables`);
+  }
+  // Story counters with a start other than 0, or that survive a Restore Snapshot.
+  const storyCounters = generatedStoryCounters((story as any).storyCounters);
+  if (storyCounters.length > 0) {
+    settings = { ...settings, counters: storyCounters } as GlobalSettings;
+    deps.commitGlobalSettings(settings);
   }
   const withRoles = applyGeneratedRoles(settings, story.roles);
   if (withRoles) {

@@ -151,7 +151,13 @@ export function describeGate(c: any, beatName: (id: string) => string, character
   const negative = c.operator === 'not' || c.operator === '!=' || c.checkType === 'notHas';
   switch (c.type) {
     case 'inventory': return negative ? `not having ${c.item || c.value || c.right}` : `${c.item || c.value || c.right} in the player's bag`;
-    case 'visitedBeat': return `${negative ? 'no visit' : 'a visit'} to "${beatName(c.beatId || c.value)}"`;
+    case 'visitedBeat': {
+      const where = `"${beatName(c.beatId || c.value)}"`;
+      // After a restoreSnapshot of 'experience' the two records differ.
+      if (c.memory === 'forgotten') return `${negative ? 'no forgotten visit' : 'a forgotten visit'} to ${where}`;
+      if (c.memory === 'actual') return `${negative ? 'no visit' : 'a visit'} to ${where}, remembered or not`;
+      return `${negative ? 'no visit' : 'a visit'} to ${where}`;
+    }
     case 'variable':
     case 'counter': return `${name} ${c.operator || '=='} ${c.value ?? c.right}`;
     case 'roleHolder': {

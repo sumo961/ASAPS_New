@@ -5,6 +5,8 @@ export interface DropdownOption {
   name: string;
   displayName: string;
   characterName?: string;
+  /** What the name is for. Shown as a tooltip, never as part of the name. */
+  description?: string;
 }
 
 interface SmartNameDropdownProps {
@@ -97,14 +99,15 @@ export const SmartNameDropdown: React.FC<SmartNameDropdownProps> = ({
           onChange(v || undefined);
         }
       }}
-      className={`px-2 py-1 text-xs border rounded bg-white ${className}`}
+      title={options.find(o => o.name === value)?.description}
+      className={`px-2 py-1 text-xs border rounded bg-white max-w-full min-w-0 ${className}`}
     >
       <option value="">{noSelectionLabel}</option>
       <option value="__custom__">{newItemLabel}</option>
       {grouped.size === 1 && grouped.has('General') ? (
         // No grouping needed
         options.map(opt => (
-          <option key={opt.name} value={opt.name}>
+          <option key={opt.name} value={opt.name} title={opt.description}>
             {opt.displayName}
           </option>
         ))
@@ -112,7 +115,7 @@ export const SmartNameDropdown: React.FC<SmartNameDropdownProps> = ({
         Array.from(grouped.entries()).map(([groupName, groupOpts]) => (
           <optgroup key={groupName} label={groupName}>
             {groupOpts.map(opt => (
-              <option key={opt.name} value={opt.name}>
+              <option key={opt.name} value={opt.name} title={opt.description}>
                 {opt.displayName}
               </option>
             ))}

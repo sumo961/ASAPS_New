@@ -33,6 +33,9 @@ export function summarizeCondition(
     case 'visitedBeat': {
       const name = (c.beatId && beatNameOf?.(c.beatId)) || c.beatId || '?';
       const negated = c.operator === 'not' || c.operator === '!=';
+      const memory = (c as any).memory;
+      if (memory === 'forgotten') return negated ? `no forgotten visit to "${name}"` : `forgot visiting "${name}"`;
+      if (memory === 'actual') return negated ? `never visited "${name}"` : `ever visited "${name}"`;
       return negated ? `not visited "${name}"` : `visited "${name}"`;
     }
     case 'sentiment': {

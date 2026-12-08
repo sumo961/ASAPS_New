@@ -42,6 +42,25 @@ function castSites(beat: any): CastSite[] {
   return out;
 }
 
+/** The snapshot names a beat saves, and the ones it restores WITH their roles. */
+function snapshotSites(beat: any): { saves: string[]; restoresRoles: string[] } {
+  const saves: string[] = [];
+  const restoresRoles: string[] = [];
+  const walk = (v: any) => {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') return;
+    if (typeof v.target === 'string' && v.target) {
+      if (v.type === 'saveSnapshot') saves.push(v.target);
+      // No parts named = all of them (StoryContext.restoreSnapshot).
+      if (v.type === 'restoreSnapshot' && (!Array.isArray(v.parts) || v.parts.length === 0 || v.parts.includes('roles'))) restoresRoles.push(v.target);
+    }
+    for (const k of Object.keys(v)) walk(v[k]);
+  };
+  walk(beat?.parameters);
+  walk(beat?.connections);
+  return { saves, restoresRoles };
+}
+
 /**
  * Roles a beat casts (Flowchart badge). Accepts a Beat instance or plain
  * beat data.
@@ -138,6 +157,85 @@ export function analyzeRoleFindings(
           id: `role:before-cast:${role.id}`, kind: 'role', problem: 'before-cast', beatId: early.id, beatName: early.name, role: role.id,
           message: `"${early.name || early.id}" uses @${role.id} before anything chooses who plays it, so ${charName(role.candidates[0])} (first on the role's list) plays it there. Choose someone earlier, or set the role's default.`,
         });
+      }
+    }
+  }
+
+  // A Restore Snapshot that brings back 'roles' puts every role back to
+  // whoever held it when the snapshot was saved: a casting made after the
+  // save is undone. Named when the story's links allow that order: a beat
+  // saves the snapshot, a later beat casts the role, a later beat restores.
+  {
+    const byBeat = new Map<string, any>(beats.filter((b) => b?.id).map((b) => [b.id, b]));
+    const after = (fromId: string): Set<string> => {
+      const seen = new Set<string>();
+      const queue = [...beatTargetIds(byBeat.get(fromId) ?? {})];
+      while (queue.length) {
+        const id = queue.shift()!;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        for (const t of beatTargetIds(byBeat.get(id) ?? {})) if (!seen.has(t)) queue.push(t);
+      }
+      return seen;
+    };
+    const savers = new Map<string, string[]>();
+    const restorers: Array<{ beat: any; name: string }> = [];
+    for (const beat of byBeat.values()) {
+      const sites = snapshotSites(beat);
+      for (const name of sites.saves) savers.set(name, [...(savers.get(name) ?? []), beat.id]);
+      for (const name of sites.restoresRoles) restorers.push({ beat, name });
+    }
+    if (restorers.length > 0) {
+      const afterCache = new Map<string, Set<string>>();
+      const afterOf = (id: string) => afterCache.get(id) ?? (afterCache.set(id, after(id)), afterCache.get(id)!);
+      for (const role of roles) {
+        const casts = sitesByRole.get(role.id) ?? [];
+        if (casts.length === 0) continue;
+        let undone: { cast: CastSite; restore: any; name: string } | null = null;
+        for (const { beat: restore, name } of restorers) {
+          for (const saveId of savers.get(name) ?? []) {
+            const cast = casts.find((c) => afterOf(saveId).has(c.beatId) && afterOf(c.beatId).has(restore.id));
+            if (cast) { undone = { cast, restore, name }; break; }
+          }
+          if (undone) break;
+        }
+        if (!undone) continue;
+        const { cast, restore, name } = undone;
+        if (!role.recastable) {
+          out.push({
+            id: `role:recast-by-restore:${role.id}`, kind: 'role', problem: 'recast', beatId: restore.id, beatName: restore.name, role: role.id,
+            message: `"${restore.name || restore.id}" restores the snapshot "${name}" with its roles, so @${role.id} goes back to whoever played it when the snapshot was saved, and the choice made in "${cast.beatName || cast.beatId}" is undone. Leave "roles" out of that restore to keep the casting, or tick "Can be recast later" on the role if this is meant.`,
+          });
+        }
+        // Uncast again after the restore: is the role read before it is cast anew?
+        if (role.selection === 'cast' && !role.defaultCharacterId && role.candidates.length > 0
+          && !out.some((f) => f.problem === 'before-cast' && f.role === role.id)) {
+          // Only when nothing can have cast it before the save.
+          const saveIds = savers.get(name) ?? [];
+          const castBeforeSave = casts.some((c) => saveIds.some((s) => afterOf(c.beatId).has(s)));
+          if (!castBeforeSave) {
+            const casting = new Set(casts.map((s) => s.beatId));
+            const seen = new Set<string>();
+            const queue = [...beatTargetIds(restore)];
+            let early: any = null;
+            while (queue.length && !early) {
+              const id = queue.shift()!;
+              if (seen.has(id)) continue;
+              seen.add(id);
+              const beat = byBeat.get(id);
+              if (!beat) continue;
+              if (referencedRoles(beat).has(role.id) && !casting.has(id)) { early = beat; break; }
+              if (casting.has(id)) continue;
+              for (const t of beatTargetIds(beat)) if (!seen.has(t)) queue.push(t);
+            }
+            if (early) {
+              out.push({
+                id: `role:before-cast-after-restore:${role.id}`, kind: 'role', problem: 'before-cast', beatId: early.id, beatName: early.name, role: role.id,
+                message: `"${early.name || early.id}" uses @${role.id} after "${restore.name || restore.id}" restores the snapshot "${name}" with its roles. The snapshot was saved before anything chose who plays @${role.id}, so ${charName(role.candidates[0])} (first on the role's list) plays it there again. Leave "roles" out of that restore, or choose someone before the snapshot is saved.`,
+              });
+            }
+          }
+        }
       }
     }
   }

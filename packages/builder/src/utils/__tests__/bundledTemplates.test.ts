@@ -354,3 +354,48 @@ describe('The Last Ferry (roles example)', () => {
     expect(analyzeStoryFindings({ ...story, roles, firstBeatId: story.metadata.firstBeatId })).toEqual([]);
   });
 });
+
+describe('noon-bell template content (snapshots, 2026-12-08)', () => {
+  const data = JSON.parse(readFileSync(join(templatesDir, 'src/noon-bell.project.json'), 'utf-8'));
+  const story = data.project.story;
+  const effects = story.beats.flatMap((b: any) => [
+    ...(b.connections ?? []).flatMap((c: any) => c.effects ?? []),
+    ...(b.parameters?.choices ?? []).flatMap((c: any) => c.effects ?? []),
+  ]);
+
+  it('is a template with a whole beat graph', () => {
+    expect(data.project.projectType).toBe('template');
+    const ids = new Set(story.beats.map((b: any) => b.id));
+    expect(ids.has(story.metadata.firstBeatId)).toBe(true);
+    for (const b of story.beats) {
+      for (const c of b.connections ?? []) expect(ids.has(c.targetId), `${b.id} → ${c.targetId}`).toBe(true);
+      for (const c of b.parameters?.choices ?? []) expect(ids.has(c.target), `${b.id} choice → ${c.target}`).toBe(true);
+      for (const k of ['trueTarget', 'falseTarget']) if (b.parameters?.[k]) expect(ids.has(b.parameters[k])).toBe(true);
+    }
+  });
+
+  it('restores only a snapshot it saves', () => {
+    const saved = effects.filter((e: any) => e.type === 'saveSnapshot').map((e: any) => e.target);
+    const restored = effects.filter((e: any) => e.type === 'restoreSnapshot').map((e: any) => e.target);
+    expect(restored.length).toBeGreaterThan(0);
+    for (const name of restored) expect(saved).toContain(name);
+  });
+
+  it('shows a rewound counter with a start, and a counter and variables that survive', () => {
+    for (const settings of [data.project.globalSettings, story.globalSettings]) {
+      expect(settings.counters).toEqual([{ name: 'matches', initialValue: 3 }, { name: 'morning', initialValue: 1, keepOnRestore: true }]);
+      expect(settings.variables.every((v: any) => v.keepOnRestore === true)).toBe(true);
+    }
+  });
+
+  it('cannot be finished on the first morning: reading both notes and the stair cost more matches than the box holds', () => {
+    const hub = story.beats.find((b: any) => b.id === 'beat_hub');
+    const cost = (id: string) => -hub.parameters.choices.find((c: any) => c.id === id).effects.find((e: any) => e.target === 'matches').value;
+    expect(cost('c_cellar') + cost('c_lamp') + cost('c_tower')).toBeGreaterThan(3);
+  });
+
+  it('has a line only a forgotten visit brings up', () => {
+    const check = story.beats.find((b: any) => b.type === 'conditionBeat' && b.parameters.condition?.type === 'visitedBeat');
+    expect(check.parameters.condition.memory).toBe('forgotten');
+  });
+});

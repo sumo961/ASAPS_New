@@ -164,6 +164,18 @@ export const VariablesPanel: React.FC<Props> = ({ variables, onChange, renderUsa
                     />
                     <span>Keep across restarts</span>
                   </label>
+                  <label
+                    className="flex items-start gap-2 text-xs text-gray-600 cursor-pointer"
+                    title="When a Restore Snapshot effect brings back the story's variables, this one keeps the value it has now, e.g. what a time traveller still knows after going back."
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={!!variable.keepOnRestore}
+                      onChange={(e) => update(index, { keepOnRestore: e.target.checked || undefined })}
+                    />
+                    <span>Keep when a snapshot is restored</span>
+                  </label>
                   {renderUsage?.(variable.name)}
                 </div>
                 <button

@@ -588,7 +588,7 @@ export class APIServer {
      */
     router.post('/inject', async (req: Request, res: Response) => {
       try {
-        const { metadata, beats, connections, characters, environment, suggestedTheme, variables, clusters } = req.body;
+        const { metadata, beats, connections, characters, environment, suggestedTheme, variables, storyCounters, clusters } = req.body;
 
         // Validate required fields
         if (!beats || !Array.isArray(beats)) {
@@ -613,6 +613,7 @@ export class APIServer {
           // drop variables and the suggested theme.
           suggestedTheme: suggestedTheme || undefined,
           variables: variables || undefined,
+          storyCounters: storyCounters || undefined,
           clusters: clusters || undefined,
           injectedAt: new Date().toISOString(),
         });

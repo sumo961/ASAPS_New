@@ -70,7 +70,10 @@ export function lineCarriedOver(context: any, beatId: string): { line: DialogExc
     break;
   }
   if (i < 0) return null;
-  const record = (context?.getConversations?.() ?? []).find((c: any) => c.beatId === history[i]);
+  // What the story remembers was said: after a restoreSnapshot of
+  // 'experience' the lines of a forgotten visit are not answered to.
+  const conversations = context?.getRememberedConversations?.() ?? context?.getConversations?.() ?? [];
+  const record = conversations.find((c: any) => c.beatId === history[i]);
   const lines: any[] = record?.lines ?? [];
   let answered = false;
   for (let k = lines.length - 1; k >= 0; k--) {

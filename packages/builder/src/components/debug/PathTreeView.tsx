@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { ChevronRight, ChevronDown, GitBranch, RotateCw, MapPin, Flag, AlertTriangle, Layers, Activity, Check } from 'lucide-react';
 import type { PathTreeNode, PathTreeBranch, PathTreeResult, HubOption, ConditionAnnotation, StateSummary, ChoiceVariant, StoryWarning, Story, Condition, BeatRef } from '@asaps/core';
-import { isChoiceBeatType } from '@asaps/core';
+import { isChoiceBeatType, RESTORED_STATE_EFFECT } from '@asaps/core';
 import { storyWarningLabel } from './storyWarningLabels';
 import { END_TYPE_HELP, END_TYPE_LABEL, END_TYPE_STYLE } from './debugWording';
 
@@ -63,6 +63,9 @@ function totalSelectionCount(s: Selections): number {
  * and build a StateSummary by summing counters and collecting inventory items.
  */
 function composeStateFromEffects(effectsList: string[][]): StateSummary | undefined {
+  // A visit that restores a snapshot does not add amounts: where it lands
+  // depends on what was saved. The state after it is not known here.
+  if (effectsList.some((effects) => effects.includes(RESTORED_STATE_EFFECT))) return undefined;
   const counters: Record<string, { min: number; max: number; avg: number }> = {};
   const inventory = new Set<string>();
 
@@ -1627,7 +1630,7 @@ function formatCondition(c: Condition): string {
     case 'variable':
       return `${v} ${op} ${val}`;
     case 'visitedBeat':
-      return `visited ${(c as any).beatId || v}`;
+      return `${(c as any).memory === 'forgotten' ? 'forgot visiting' : (c as any).memory === 'actual' ? 'ever visited' : 'visited'} ${(c as any).beatId || v}`;
     default:
       return `${v ?? type} ${op ?? ''} ${val ?? ''}`.trim();
   }

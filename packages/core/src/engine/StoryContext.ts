@@ -1,5 +1,7 @@
 import  { EventEmitter } from 'eventemitter3';
-import type { Condition, Effect, FictionalTime, GeoPoint } from '../types';
+import type { Condition, Effect, FictionalTime, GeoPoint, SnapshotPart, PresetSnapshot } from '../types';
+import { storyCounterNamesUsed } from '../utils/storyCounters';
+import { SNAPSHOT_PARTS } from '../types';
 import type { Story } from './Story';
 import { TimerManager } from './TimerManager';
 import { resolveCharacterKey, resolveCharacter } from '../utils/characterRef';
@@ -217,9 +219,16 @@ interface StoryState {
   // switches (`condition.baseline = { bookmark: 'reunion-scene' }`).
   // Writing the same name again overwrites the prior snapshot.
   affectBookmarks: Record<string, AffectSnapshot>;
+  // What the story REMEMBERS having happened: conditions, first-time texts
+  // and once-only choice effects read these. A restoreSnapshot with the
+  // 'experience' part rewinds them; what really happened stays in
+  // StoryContext.actualHistory.
   visitedBeats: Set<string>;
   visitedChoices: Set<string>; // Per-choice visited tracking, composite keys: "beatId:choiceId"
-  timers: Record<string, { value: number; target?: string }>; // Enhanced timer structure
+  // Story timers (Set Timer). `value` is the length the timer was started
+  // with while it runs (the live time left is in the TimerManager; see
+  // getTimer) and 0 once it has run out. `total` is its original length.
+  timers: Record<string, { value: number; target?: string; total?: number }>;
   fictionalTime?: FictionalTime; // Fictional time for in-story time progression
   // Named geographic point sets written by the Set GPS Location beat
   // (capture current position / explicit coords / random scatter) and read by
@@ -237,6 +246,47 @@ export interface AffectSnapshot {
   moods: Record<string, CharacterMood>;
   emotionLevels: Record<string, Record<string, number>>;
   sentiments: Record<string, Sentiment[]>;
+}
+
+/**
+ * The whole restorable story state, kept under a name by the `saveSnapshot`
+ * effect. A snapshot always holds every part; `restoreSnapshot` picks which
+ * come back (see SNAPSHOT_PARTS). Plain data, so it travels in a save game.
+ */
+export interface StorySnapshot {
+  variables: Record<string, any>;
+  counters: Record<string, number>;
+  characterCounters: Record<string, Record<string, number>>;
+  inventory: InventoryEntry[];
+  characterInventories: Record<string, InventoryEntry[]>;
+  /** Per-character maps, keyed by state field name (CHARACTER_SNAPSHOT_KEYS). */
+  characters: Record<string, Record<string, any>>;
+  explicitVariantSet: Record<string, boolean>;
+  roleHolders: Record<string, string>;
+  fictionalTime?: FictionalTime;
+  /** Running timers with the seconds they had left. */
+  timers: Record<string, { remaining: number; total: number; target?: string }>;
+  /** Made by a preset, which does not follow timers or the clock: a restore
+   *  leaves both as they are. */
+  timersUnknown?: boolean;
+  visitedBeats: string[];
+  visitedChoices: string[];
+  history: string[];
+  choiceHistory: ChoiceRecord[];
+  conversations: ConversationRecord[];
+  /** Length of the actual history when the snapshot was taken. */
+  takenAt: number;
+}
+
+/** One `restoreSnapshot` that ran: part of the record of what really happened. */
+export interface SnapshotRestoreRecord {
+  name: string;
+  parts: SnapshotPart[];
+  /** Limit of the 'characters' part, when one was set. */
+  character?: string;
+  /** Length of the actual history when the restore ran. */
+  at: number;
+  timestamp: number;
 }
 
 /**
@@ -327,9 +377,18 @@ export interface SerializedStoryState {
   affectBookmarks?: Record<string, AffectSnapshot>;
   visitedBeats: string[]; // Array instead of Set for JSON serialization
   visitedChoices?: string[]; // Per-choice visited tracking (composite keys: "beatId:choiceId")
-  timers: Record<string, { value: number; target?: string }>;
+  /** Story timers: `value` = seconds LEFT when saved (0 = ran out, not
+   *  restarted on load), `total` = the timer's original length. */
+  timers: Record<string, { value: number; target?: string; total?: number }>;
   history: string[]; // Include beat history for proper restoration
   choiceHistory?: ChoiceRecord[]; // Rich choice tracking for AI context
+  // Snapshots (saveSnapshot / restoreSnapshot). All optional: a save from
+  // before them loads with the actual record equal to the remembered one.
+  snapshots?: Record<string, StorySnapshot>;
+  actualHistory?: string[];
+  actualChoiceHistory?: ChoiceRecord[];
+  snapshotRestores?: SnapshotRestoreRecord[];
+  rememberedConversations?: ConversationRecord[];
   conversations?: ConversationRecord[]; // Played dialog trees, for the message history
   fictionalTime?: FictionalTime; // Fictional time state
   geoPoints?: Record<string, GeoPoint[]>; // Named GPS point sets (optional for older saves)
@@ -426,10 +485,23 @@ export class StoryContext extends EventEmitter {
    * was set" is session-local.
    */
   private explicitVariantSet: Record<string, boolean> = {};
+  // The remembered trail (what conditions and AI beats read). Rewound by a
+  // restoreSnapshot with the 'experience' part.
   private history: string[] = [];
   private choiceHistory: ChoiceRecord[] = [];
-  /** Played conversations, oldest first (see recordConversationLine). */
+  // What really happened, in order. Never rewound: save games, logs and the
+  // 'actual' / 'forgotten' visited-beat checks read these.
+  private actualHistory: string[] = [];
+  private actualChoiceHistory: ChoiceRecord[] = [];
+  private snapshots: Record<string, StorySnapshot> = {};
+  private snapshotRestores: SnapshotRestoreRecord[] = [];
+  /** Played conversations, oldest first (see recordConversationLine): what
+   *  the player really read, for the message history. Never rewound. */
   private conversations: ConversationRecord[] = [];
+  /** The same lines as the story remembers them: rewound by a
+   *  restoreSnapshot with the 'experience' part. What a beat reads to know
+   *  what was said before (dialogExchange.lineCarriedOver). */
+  private rememberedConversations: ConversationRecord[] = [];
   /** Conversations entered again whose next line starts a new visit. */
   private conversationRevisits = new Set<string>();
   private aiOutputHistory: AIOutputRecord[] = [];
@@ -521,10 +593,17 @@ export class StoryContext extends EventEmitter {
       this.seedCharacterInventoriesFromStory();
     }
     this.seedStoryVariables();
+    this.seedStoryCounters();
     this.seedRoles();
 
     // Forward timer events
-    this.timerManager.on('timerExpired', (data) => this.emit('timerExpired', data));
+    this.timerManager.on('timerExpired', (data) => {
+      // A timer that ran out has no time left: getTimer, a timer condition
+      // and a save game must not see its original length again.
+      const expired = this.state.timers[(data as any)?.name];
+      if (expired) expired.value = 0;
+      this.emit('timerExpired', data);
+    });
     this.timerManager.on('timerTick', (data) => this.emit('timerTick', data));
   }
 
@@ -1858,7 +1937,7 @@ export class StoryContext extends EventEmitter {
 
   // Timer methods
   setTimer(name: string, value: number, target?: string): void {
-    this.state.timers[name] = { value, target };
+    this.state.timers[name] = { value, target, total: value };
     // Start actual countdown timer
     this.timerManager.startTimer(name, value, target);
     this.emit('timerSet', { name, value, target });
@@ -2019,7 +2098,12 @@ export class StoryContext extends EventEmitter {
         return false;
       }
 
-      const hasVisited = this.state.visitedBeats.has(beatId);
+      const memory = (condition as any).memory;
+      const hasVisited = memory === 'actual'
+        ? this.hasActuallyVisited(beatId)
+        : memory === 'forgotten'
+          ? this.hasActuallyVisited(beatId) && !this.state.visitedBeats.has(beatId)
+          : this.state.visitedBeats.has(beatId);
 
       // Support both boolean and operator-based checks
       if (condition.operator === '!=' || condition.operator === 'not') {
@@ -2361,7 +2445,13 @@ export class StoryContext extends EventEmitter {
     // the analyzers always read it, so the runtime must too — a generated
     // dialog choice gated on { type:'counter', variable:'candor' } was
     // otherwise never shown in play while the review called it reachable.
-    const varName = (condition.variableName || (condition as any).variable || condition.left)?.trim();
+    // A timer condition names its timer in `timer` (the schema's field, and
+    // what the Condition beat builds); without this it never had a name and
+    // was always false.
+    const varName = (
+      (condition.type === 'timer' ? (condition as any).timer : undefined)
+      || condition.variableName || (condition as any).variable || condition.left
+    )?.trim();
 
     // Handle other condition types that use variableName/value pattern
     if (!varName) {
@@ -2397,7 +2487,9 @@ export class StoryContext extends EventEmitter {
         [leftValue, rightValue] = alignForComparison(leftValue, rightValue);
         break;
       case 'timer':
-        leftValue = this.state.timers[varName]?.value || 0;
+        // The seconds LEFT (0 once it ran out or if it was never set), not
+        // the length it was started with.
+        leftValue = this.getTimer(varName);
         // Ensure rightValue is numeric for timer comparisons
         if (rightValue === undefined || rightValue === null || Number.isNaN(Number(rightValue))) {
           rightValue = 0;
@@ -2571,6 +2663,17 @@ export class StoryContext extends EventEmitter {
       // so subsequent condition baselines can compare against it. With
       // scope 'all' (default), every character's slots are captured. With
       // scope 'character' and a target, only that character is captured.
+      // Keep the whole story state under a name / bring it back, whole or
+      // in parts. Where the story goes next stays a link: neither moves the
+      // player.
+      case 'saveSnapshot':
+        if (effect.target) this.saveSnapshot(effect.target);
+        break;
+      case 'restoreSnapshot':
+        if (effect.target) {
+          this.restoreSnapshot(effect.target, { parts: effect.parts, character: effect.character });
+        }
+        break;
       case 'bookmarkAffectState': {
         const name = (effect as any).bookmarkName as string | undefined;
         if (!name) break;
@@ -2605,6 +2708,7 @@ export class StoryContext extends EventEmitter {
     this.evaluateAllCharacterGoals();
     this.state.visitedBeats.add(beatId);
     this.history.push(beatId);
+    this.actualHistory.push(beatId);
     // Also record in timeline with beat metadata
     const beat = this.story?.getBeat(beatId);
     this.timeline.push({
@@ -2634,6 +2738,7 @@ export class StoryContext extends EventEmitter {
   recordChoice(choice: Omit<ChoiceRecord, 'timestamp'>): void {
     const ts = Date.now();
     this.choiceHistory.push({ ...choice, timestamp: ts });
+    this.actualChoiceHistory.push({ ...choice, timestamp: ts });
     this.timeline.push({
       type: 'choice',
       timestamp: ts,
@@ -2681,12 +2786,27 @@ export class StoryContext extends EventEmitter {
     if (this.conversationRevisits.delete(beatId)) entry.newVisit = true;
     record.lines.push(entry);
     record.updatedAt = Date.now();
+    let remembered = this.rememberedConversations.find(c => c.beatId === beatId);
+    if (!remembered) {
+      remembered = { beatId, lines: [], updatedAt: 0 };
+      this.rememberedConversations.push(remembered);
+    }
+    remembered.lines.push({ ...entry });
+    remembered.updatedAt = record.updatedAt;
     this.emit('conversationRecorded', { beatId });
   }
 
-  /** Played conversations, most recently active first. */
+  /** Played conversations, most recently active first: everything the
+   *  player read, whatever the story remembers (the message history). */
   getConversations(): ConversationRecord[] {
     return this.conversations
+      .map(c => ({ ...c, lines: c.lines.map(l => ({ ...l })) }))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  /** The conversations the story remembers, most recently active first. */
+  getRememberedConversations(): ConversationRecord[] {
+    return this.rememberedConversations
       .map(c => ({ ...c, lines: c.lines.map(l => ({ ...l })) }))
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -2780,8 +2900,13 @@ export class StoryContext extends EventEmitter {
     return this.state.inventory.map(entry => ({ ...entry }));
   }
 
-  getTimers(): Record<string, { value: number; target?: string }> {
-    return { ...this.state.timers };
+  /** Story timers with the seconds each has left (0 = ran out). */
+  getTimers(): Record<string, { value: number; target?: string; total?: number }> {
+    const out: Record<string, { value: number; target?: string; total?: number }> = {};
+    for (const [name, t] of Object.entries(this.state.timers)) {
+      out[name] = { ...t, value: this.timerManager.hasTimer(name) ? this.timerManager.getRemainingTime(name) : t.value };
+    }
+    return out;
   }
 
   reset(): void {
@@ -2819,7 +2944,12 @@ export class StoryContext extends EventEmitter {
     this.restartedFromBeatId = null;
     this.history = [];
     this.choiceHistory = [];
+    this.actualHistory = [];
+    this.actualChoiceHistory = [];
+    this.snapshots = {};
+    this.snapshotRestores = [];
     this.conversations = [];
+    this.rememberedConversations = [];
     this.conversationRevisits.clear();
     this.aiOutputHistory = [];
     this.timeline = [];
@@ -2829,12 +2959,13 @@ export class StoryContext extends EventEmitter {
     this.seedCharacterCountersFromStory();
     this.seedCharacterInventoriesFromStory();
     this.seedStoryVariables();
+    this.seedStoryCounters();
     this.seedRoles();
     this.emit('reset');
 
     // Emit change events so UI listeners (countdown meter, debug panel) update
     for (const name of oldCounterNames) {
-      this.emit('counterChanged', { name, value: 0 });
+      this.emit('counterChanged', { name, value: this.state.counters[name] ?? 0 });
     }
     this.emit('inventoryChanged');
   }
@@ -2876,6 +3007,7 @@ export class StoryContext extends EventEmitter {
       // "Counters" ticked — only story-wide counters were cleared.
       this.state.characterCounters = {};
       this.seedCharacterCountersFromStory();
+      this.seedStoryCounters();
     }
     if (options.inventory) {
       this.state.inventory = [];
@@ -2896,7 +3028,11 @@ export class StoryContext extends EventEmitter {
     if (options.history) {
       this.history = [];
       this.choiceHistory = [];
+      this.actualHistory = [];
+      this.actualChoiceHistory = [];
+      this.snapshotRestores = [];
       this.conversations = [];
+      this.rememberedConversations = [];
       this.conversationRevisits.clear();
       this.aiOutputHistory = [];
       this.timeline = [];
@@ -2906,7 +3042,7 @@ export class StoryContext extends EventEmitter {
 
     // Emit change events so UI listeners (countdown meter, debug panel) update
     for (const name of oldCounterNames) {
-      this.emit('counterChanged', { name, value: 0 });
+      this.emit('counterChanged', { name, value: this.state.counters[name] ?? 0 });
     }
     if (options.inventory) {
       this.emit('inventoryChanged');
@@ -2926,6 +3062,7 @@ export class StoryContext extends EventEmitter {
     this.seedCharacterCountersFromStory();
     this.seedCharacterInventoriesFromStory();
     this.seedStoryVariables();
+    this.seedStoryCounters();
     this.seedRoles();
   }
 
@@ -2946,6 +3083,48 @@ export class StoryContext extends EventEmitter {
   private storyVariableDefinitions(): Array<{ name: string; type?: DeclaredVariableType; defaultValue?: unknown; keepOnRestart?: boolean }> {
     const defs = (this.story as any)?.getSettings?.()?.variables;
     return Array.isArray(defs) ? defs : [];
+  }
+
+  /** What the author noted about story-wide counters (settings.counters).
+   *  Story counters need no declaration; an entry only carries marks. */
+  private storyCounterDefinitions(): Array<{ name: string; initialValue?: number; keepOnRestore?: boolean }> {
+    const defs = (this.story as any)?.getSettings?.()?.counters;
+    return Array.isArray(defs) ? defs : [];
+  }
+
+  /**
+   * Story counters start at the value Story Data gives them ("Starts at");
+   * without one a story counter starts at 0 and is not stored until
+   * something changes it. Never overwrites a value that is already set, and
+   * leaves a name that one character owns to that character's counter.
+   */
+  seedStoryCounters(): void {
+    for (const def of this.storyCounterDefinitions()) {
+      const start = Number(def?.initialValue);
+      if (!def?.name || def.initialValue === undefined || def.initialValue === null || !Number.isFinite(start)) continue;
+      if (this.state.counters[def.name] !== undefined) continue;
+      if (this.resolveImplicitCounterOwner(def.name)) continue;
+      this.state.counters[def.name] = start;
+    }
+  }
+
+  /** Counter names the story's beats use (storyCounterNamesUsed), per story. */
+  private usedCounterNames: { story: Story; names: Set<string> } | null = null;
+
+  /**
+   * The number `${name}` stands for when `name` is a counter: its value, or
+   * for a story counter nothing has changed yet its start (0). Undefined
+   * when the story has no counter of that name, so a misspelled placeholder
+   * stays visible in the text.
+   */
+  counterForText(name: string): number | undefined {
+    if (this.hasCounter(name)) return this.getCounter(name);
+    if (this.storyCounterDefinitions().some((d) => d?.name === name)) return 0;
+    if (!this.story) return undefined;
+    if (this.usedCounterNames?.story !== this.story) {
+      this.usedCounterNames = { story: this.story, names: storyCounterNamesUsed(this.story.getAllBeats()) };
+    }
+    return this.usedCounterNames.names.has(name) ? 0 : undefined;
   }
 
   private declaredVariableType(name: string): DeclaredVariableType | undefined {
@@ -3437,6 +3616,291 @@ export class StoryContext extends EventEmitter {
     }
   }
 
+  // ======== Snapshots (saveSnapshot / restoreSnapshot effects) ========
+
+  /** The per-character state fields the 'characters' part covers. */
+  static readonly CHARACTER_SNAPSHOT_KEYS = [
+    'characterMoods', 'characterSentiments', 'characterEmotionLevels', 'characterReflections',
+    'characterGoalStatus', 'activeCharacterVariants', 'characterVariables', 'characterFlags',
+    'appearedCharacters',
+  ] as const;
+
+  /**
+   * Keep the whole restorable state under `name`. Saving under a name that
+   * exists replaces it (a time loop saves at the top of every round).
+   */
+  saveSnapshot(name: string): void {
+    if (!name) return;
+    const st = this.state as any;
+    const characters: Record<string, Record<string, any>> = {};
+    for (const k of StoryContext.CHARACTER_SNAPSHOT_KEYS) characters[k] = clonePlain(st[k] ?? {});
+    // Story timers only (Set Timer). A beat's own auto-advance countdown
+    // runs in the same manager ('defaultTarget_<beat>') but belongs to the
+    // beat on screen: bringing it back later would jump the player out of
+    // a beat they are not on.
+    const timers: StorySnapshot['timers'] = {};
+    for (const t of this.timerManager.getActiveTimers()) {
+      if (!this.state.timers[t.name]) continue;
+      if (t.remainingTime > 0) timers[t.name] = { remaining: t.remainingTime, total: t.totalTime, target: t.targetBeat };
+    }
+    this.snapshots[name] = {
+      variables: clonePlain(this.state.variables),
+      counters: { ...this.state.counters },
+      characterCounters: clonePlain(this.state.characterCounters),
+      inventory: clonePlain(this.state.inventory),
+      characterInventories: clonePlain(this.state.characterInventories),
+      characters,
+      explicitVariantSet: { ...this.explicitVariantSet },
+      roleHolders: { ...this.state.roleHolders },
+      fictionalTime: this.state.fictionalTime ? { ...this.state.fictionalTime } : undefined,
+      timers,
+      visitedBeats: Array.from(this.state.visitedBeats),
+      visitedChoices: Array.from(this.state.visitedChoices),
+      history: [...this.history],
+      choiceHistory: this.choiceHistory.map(c => ({ ...c })),
+      conversations: clonePlain(this.rememberedConversations),
+      takenAt: this.actualHistory.length,
+    };
+    this.emit('snapshotSaved', { name });
+  }
+
+  /**
+   * Bring back the state saved under `name`: all of it, or only `parts`.
+   * `character` limits the 'characters' part to one character. Variables
+   * and counters marked `keepOnRestore` keep their current value (what a
+   * time traveller still knows). The player is not moved, and the record of
+   * what really happened is never rewound. Returns false when there is no
+   * such snapshot (nothing changes).
+   */
+  restoreSnapshot(name: string, options?: { parts?: readonly SnapshotPart[]; character?: string }): boolean {
+    const snap = this.snapshots[name];
+    if (!snap) {
+      console.warn(`[StoryContext] restoreSnapshot: no snapshot named "${name}" has been saved`);
+      return false;
+    }
+    const asked = (options?.parts ?? []).filter((p): p is SnapshotPart => (SNAPSHOT_PARTS as readonly string[]).includes(p));
+    const parts: SnapshotPart[] = asked.length > 0 ? SNAPSHOT_PARTS.filter(p => asked.includes(p)) : [...SNAPSHOT_PARTS];
+    const has = (p: SnapshotPart) => parts.includes(p);
+    const st = this.state as any;
+    // An unknown character limits the part to nobody, never to everybody.
+    const onlyCharacter = options?.character ? (this.resolveCharRef(options.character) ?? options.character) : undefined;
+
+    if (has('variables')) {
+      const before = this.state.variables;
+      const next = clonePlain(snap.variables);
+      for (const def of this.storyVariableDefinitions()) {
+        if (!(def as any)?.keepOnRestore || !def.name) continue;
+        if (before[def.name] !== undefined) next[def.name] = before[def.name];
+        else delete next[def.name];
+      }
+      this.state.variables = next;
+      for (const key of new Set([...Object.keys(before), ...Object.keys(next)])) {
+        if (before[key] !== next[key]) this.emit('variableChanged', { name: key, value: next[key] });
+      }
+    }
+
+    if (has('counters')) {
+      const before = this.state.counters;
+      const beforeChar = this.state.characterCounters;
+      const next = { ...snap.counters };
+      const nextChar = clonePlain(snap.characterCounters);
+      // Kept counters: story-wide ones are marked in the story's settings
+      // (settings.counters), per-character ones on the character.
+      for (const def of this.storyCounterDefinitions()) {
+        if (!def?.keepOnRestore || !def.name) continue;
+        if (typeof before[def.name] === 'number') next[def.name] = before[def.name];
+        else delete next[def.name];
+      }
+      const characters = ((this.story as any)?.getCharacters?.() ?? []) as Array<any>;
+      for (const c of characters) {
+        const key = c?.id ? this.resolveCharRef(c.id) : undefined;
+        if (!key) continue;
+        for (const def of Array.isArray(c.counters) ? c.counters : []) {
+          if (!def?.keepOnRestore || !def.name) continue;
+          const now = beforeChar[key]?.[def.name];
+          if (typeof now === 'number') (nextChar[key] ??= {})[def.name] = now;
+          else if (nextChar[key]) delete nextChar[key][def.name];
+        }
+      }
+      this.state.counters = next;
+      this.state.characterCounters = nextChar;
+      for (const key of new Set([...Object.keys(before), ...Object.keys(next)])) {
+        if (before[key] !== next[key]) this.emit('counterChanged', { name: key, value: next[key] ?? 0 });
+      }
+      for (const key of new Set([...Object.keys(beforeChar), ...Object.keys(nextChar)])) {
+        const a = beforeChar[key] ?? {};
+        const b = nextChar[key] ?? {};
+        for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) {
+          if (a[n] !== b[n]) this.emit('characterCounterChanged', { characterRef: key, name: n, value: b[n] ?? 0, previous: a[n] });
+        }
+      }
+    }
+
+    if (has('items')) {
+      this.state.inventory = clonePlain(snap.inventory);
+      this.state.characterInventories = clonePlain(snap.characterInventories);
+      this.emit('inventoryChanged');
+    }
+
+    if (has('characters')) {
+      this.restoreCharacterState(snap.characters ?? {}, onlyCharacter);
+      if (!onlyCharacter) this.explicitVariantSet = { ...snap.explicitVariantSet };
+      else if (snap.explicitVariantSet[onlyCharacter]) this.explicitVariantSet[onlyCharacter] = true;
+      else delete this.explicitVariantSet[onlyCharacter];
+    }
+
+    if (has('roles')) this.state.roleHolders = { ...snap.roleHolders };
+
+    if (has('clock') && !snap.timersUnknown) {
+      if (snap.fictionalTime) this.state.fictionalTime = { ...snap.fictionalTime };
+      else delete this.state.fictionalTime;
+      this.emit('fictionalTimeChanged', this.state.fictionalTime);
+    }
+
+    // A snapshot from a preset (loadPresetSnapshots) knows nothing of timers.
+    if (has('timers') && !snap.timersUnknown) {
+      // A faithful rewind: timers that were not running then are not
+      // running after it either.
+      // Story timers only: the current beat's auto-advance countdown is
+      // not part of a snapshot and keeps running.
+      for (const t of this.timerManager.getActiveTimers()) {
+        if (this.state.timers[t.name] && !snap.timers[t.name]) this.clearTimer(t.name);
+      }
+      for (const [timerName, t] of Object.entries(snap.timers)) {
+        this.state.timers[timerName] = { value: t.remaining, target: t.target, total: t.total };
+        this.timerManager.startTimer(timerName, t.remaining, t.target, t.total);
+        this.emit('timerSet', { name: timerName, value: t.remaining, target: t.target });
+      }
+    }
+
+    if (has('experience')) {
+      this.state.visitedBeats = new Set(snap.visitedBeats);
+      this.state.visitedChoices = new Set(snap.visitedChoices);
+      this.history = [...snap.history];
+      this.choiceHistory = snap.choiceHistory.map(c => ({ ...c }));
+      this.rememberedConversations = clonePlain(snap.conversations ?? []);
+    }
+
+    const record: SnapshotRestoreRecord = {
+      name,
+      parts,
+      ...(onlyCharacter ? { character: onlyCharacter } : {}),
+      at: this.actualHistory.length,
+      timestamp: Date.now(),
+    };
+    this.snapshotRestores.push(record);
+    this.timeline.push({
+      type: 'state-change',
+      timestamp: record.timestamp,
+      beatId: this.state.currentBeatId,
+      stateChange: `restored snapshot "${name}" (${parts.join(', ')})`,
+    });
+    this.emit('snapshotRestored', { name, parts, character: onlyCharacter });
+    return true;
+  }
+
+  /**
+   * Put the per-character state (CHARACTER_SNAPSHOT_KEYS) back to `saved`,
+   * for every character or for one. A key `saved` does not carry is left
+   * alone (path analysis follows fewer of them than the engine keeps).
+   * The 'characters' part of restoreSnapshot; also what path analysis calls.
+   */
+  restoreCharacterState(saved: Record<string, any>, onlyCharacter?: string): void {
+    const st = this.state as any;
+    const only = onlyCharacter ? (this.resolveCharRef(onlyCharacter) ?? onlyCharacter) : undefined;
+    for (const k of StoryContext.CHARACTER_SNAPSHOT_KEYS) {
+      if (!(k in saved)) continue;
+      const was = saved[k] ?? {};
+      if (!only) {
+        st[k] = clonePlain(was);
+      } else if (was[only] !== undefined) {
+        st[k] = { ...st[k], [only]: clonePlain(was[only]) };
+      } else if (st[k] && only in st[k]) {
+        const rest = { ...st[k] };
+        delete rest[only];
+        st[k] = rest;
+      }
+    }
+  }
+
+  /**
+   * A preview started mid-story ("Start as if…"): the snapshots path
+   * analysis found saved on the way, and the beats that happened but are no
+   * longer remembered. Call after the preset's own state is applied.
+   * What path analysis does not follow (running timers, the clock, visited
+   * choices, conversations) is saved as it is now.
+   */
+  loadPresetSnapshots(snapshots?: Record<string, PresetSnapshot>, forgottenBeats?: string[]): void {
+    for (const beatId of forgottenBeats ?? []) {
+      if (!this.state.visitedBeats.has(beatId)) this.actualHistory.push(beatId);
+    }
+    for (const [name, preset] of Object.entries(snapshots ?? {})) {
+      const counters: Record<string, number> = {};
+      const characterCounters: Record<string, Record<string, number>> = {};
+      for (const [key, value] of Object.entries(preset.counters ?? {})) {
+        // Path analysis names another character's counter of a shared name
+        // `@Name:counter`; a bare name declared on one character is theirs.
+        const scoped = /^@([^:]+):(.+)$/.exec(key);
+        const owner = scoped ? this.resolveCharRef(scoped[1]) : this.resolveImplicitCounterOwner(key);
+        const ownerKey = owner ? this.resolveCharRef(owner) : null;
+        if (ownerKey) (characterCounters[ownerKey] ??= {})[scoped ? scoped[2] : key] = value;
+        else counters[key] = value;
+      }
+      const affect = (preset.affect ?? {}) as Record<string, any>;
+      const characters: Record<string, Record<string, any>> = {};
+      for (const k of StoryContext.CHARACTER_SNAPSHOT_KEYS) if (affect[k] !== undefined) characters[k] = clonePlain(affect[k]);
+      this.snapshots[name] = {
+        variables: clonePlain(preset.variables ?? {}),
+        counters,
+        characterCounters,
+        inventory: (preset.inventory ?? []).map((item) => ({ name: item, quantity: preset.inventoryQuantities?.[item] ?? 1 })),
+        characterInventories: Object.fromEntries(
+          Object.entries(preset.characterInventories ?? {}).map(([who, items]) => [who, items.map((item) => ({ name: item, quantity: 1 }))]),
+        ),
+        characters,
+        explicitVariantSet: { ...this.explicitVariantSet },
+        roleHolders: { ...(affect.roleHolders ?? this.state.roleHolders) },
+        fictionalTime: this.state.fictionalTime ? { ...this.state.fictionalTime } : undefined,
+        timers: {},
+        timersUnknown: true,
+        visitedBeats: [...(preset.visitedBeats ?? [])],
+        visitedChoices: Array.from(this.state.visitedChoices),
+        history: [...(preset.visitedBeats ?? [])],
+        choiceHistory: [],
+        conversations: [],
+        takenAt: this.actualHistory.length,
+      };
+    }
+  }
+
+  hasSnapshot(name: string): boolean {
+    return !!this.snapshots[name];
+  }
+
+  getSnapshotNames(): string[] {
+    return Object.keys(this.snapshots);
+  }
+
+  /** Every restore that ran, oldest first. */
+  getSnapshotRestores(): SnapshotRestoreRecord[] {
+    return this.snapshotRestores.map(r => ({ ...r, parts: [...r.parts] }));
+  }
+
+  /** Every beat entered, in order, whatever the story remembers of it. */
+  getActualHistory(): string[] {
+    return [...this.actualHistory];
+  }
+
+  /** Every choice made, in order, whatever the story remembers of it. */
+  getActualChoiceHistory(): ChoiceRecord[] {
+    return this.actualChoiceHistory.map(c => ({ ...c }));
+  }
+
+  /** The beat was entered at some point, remembered or not. */
+  hasActuallyVisited(beatId: string): boolean {
+    return this.actualHistory.includes(beatId) || this.state.visitedBeats.has(beatId);
+  }
+
   // ======== Save/Load Serialization ========
 
   /**
@@ -3580,9 +4044,16 @@ export class StoryContext extends EventEmitter {
       ),
       visitedBeats: Array.from(this.state.visitedBeats),
       visitedChoices: Array.from(this.state.visitedChoices),
-      timers: { ...this.state.timers },
+      // The time LEFT, so a loaded game resumes its countdowns where they
+      // were and does not restart one that had run out.
+      timers: this.getTimers(),
       history: [...this.history],
       choiceHistory: this.choiceHistory.map(c => ({ ...c })),
+      snapshots: clonePlain(this.snapshots),
+      actualHistory: [...this.actualHistory],
+      actualChoiceHistory: this.actualChoiceHistory.map(c => ({ ...c })),
+      snapshotRestores: this.snapshotRestores.map(r => ({ ...r, parts: [...r.parts] })),
+      rememberedConversations: clonePlain(this.rememberedConversations),
       conversations: this.conversations.map(c => ({ ...c, lines: c.lines.map(l => ({ ...l })) })),
       fictionalTime: this.state.fictionalTime ? { ...this.state.fictionalTime } : undefined,
       geoPoints: Object.fromEntries(
@@ -3673,7 +4144,7 @@ export class StoryContext extends EventEmitter {
         : {},
       visitedBeats: new Set(serialized.visitedBeats),
       visitedChoices: new Set((serialized as any).visitedChoices || []),
-      timers: { ...serialized.timers },
+      timers: Object.fromEntries(Object.entries(serialized.timers || {}).map(([k, t]) => [k, { ...t }])),
       fictionalTime: serialized.fictionalTime ? { ...serialized.fictionalTime } : undefined,
       geoPoints: serialized.geoPoints
         ? Object.fromEntries(Object.entries(serialized.geoPoints).map(([k, v]) => [k, (v as any[]).map((p: any) => ({ ...p }))]))
@@ -3691,11 +4162,24 @@ export class StoryContext extends EventEmitter {
       ? serialized.conversations.map(c => ({ ...c, lines: (c.lines || []).map(l => ({ ...l })) }))
       : [];
     this.conversationRevisits.clear();
+    // A save from before snapshots: nothing was ever restored, so what
+    // really happened is what is remembered.
+    this.actualHistory = Array.isArray(serialized.actualHistory) ? [...serialized.actualHistory] : [...this.history];
+    this.actualChoiceHistory = Array.isArray(serialized.actualChoiceHistory)
+      ? serialized.actualChoiceHistory.map(c => ({ ...c }))
+      : this.choiceHistory.map(c => ({ ...c }));
+    this.rememberedConversations = clonePlain(
+      Array.isArray(serialized.rememberedConversations) ? serialized.rememberedConversations : this.conversations,
+    );
+    this.snapshots = serialized.snapshots ? clonePlain(serialized.snapshots) : {};
+    this.snapshotRestores = Array.isArray(serialized.snapshotRestores)
+      ? serialized.snapshotRestores.map(r => ({ ...r, parts: [...(r.parts || [])] }))
+      : [];
 
     // Restart any saved timers
-    for (const [name, timer] of Object.entries(serialized.timers)) {
+    for (const [name, timer] of Object.entries(serialized.timers || {})) {
       if (timer.value > 0) {
-        this.timerManager.startTimer(name, timer.value, timer.target);
+        this.timerManager.startTimer(name, timer.value, timer.target, timer.total);
       }
     }
 

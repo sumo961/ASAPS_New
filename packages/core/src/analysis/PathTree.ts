@@ -809,20 +809,34 @@ function computeChoiceEffectsAtParent(parentBeatId: string, pathIdx: number, pat
   return diffStateEffects(preState, postState);
 }
 
+/** How a step that restored a snapshot is marked among its state effects. */
+export const RESTORED_STATE_EFFECT = 'restores a saved state';
+
 /**
  * Compare two states and return human-readable effect strings.
  */
 function diffStateEffects(before: SimulationState, after: SimulationState): string[] {
   const effects: string[] = [];
 
+  // A restoreSnapshot ran: what follows is where this one playthrough
+  // landed, not an amount the step always adds.
+  if ((after.restoreCount ?? 0) > (before.restoreCount ?? 0)) effects.push(RESTORED_STATE_EFFECT);
+
   for (const [name, value] of after.counters) {
     const prev = before.counters.get(name) || 0;
     if (value > prev) effects.push(`+${value - prev} ${name}`);
     if (value < prev) effects.push(`${value - prev} ${name}`);
   }
+  // A counter or variable a restore took away again.
+  for (const [name, prev] of before.counters) {
+    if (!after.counters.has(name) && prev !== 0) effects.push(`${-prev > 0 ? '+' : ''}${-prev} ${name}`);
+  }
 
   for (const [name, value] of after.variables) {
     if (before.variables.get(name) !== value) effects.push(`${name} = ${JSON.stringify(value)}`);
+  }
+  for (const name of before.variables.keys()) {
+    if (!after.variables.has(name)) effects.push(`${name} unset`);
   }
 
   // By quantity: a second coin, or one spent of three, is a change too
@@ -1057,7 +1071,7 @@ function buildConditionAnnotation(condition: any, params: any): ConditionAnnotat
       conditionText = `${(condition?.checkType ?? params?.checkType) === 'notHas' || operator === 'not' || operator === '!=' ? 'lacks' : 'has'} ${item || variable}`;
       break;
     case 'visitedBeat':
-      conditionText = `visited ${condition?.beatId || variable}`;
+      conditionText = `${condition?.memory === 'forgotten' ? 'forgot visiting' : condition?.memory === 'actual' ? 'ever visited' : 'visited'} ${condition?.beatId || variable}`;
       break;
     case 'counterCompare':
       conditionText = `${condition?.counter1} ${operator} ${condition?.counter2}`;

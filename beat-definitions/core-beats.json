@@ -125,13 +125,14 @@
         "counter1": "string?",
         "counter2": "string?",
         "timer": "string?",
-        "beatId": "string?"
+        "beatId": "string?",
+        "memory": "'experienced' | 'actual' | 'forgotten'?"
       }
     },
     "effect": {
-      "description": "Effect to apply to story state when a choice is taken (or a dialog node / location entry fires). The list of types mirrors the engine (core EFFECT_TYPES; a test keeps them equal). Fields per type: setVariable {target: variable name, value}; addInventory / removeInventory {target: item name, character?: owner, itemImage?: image asset id the inventory HUD shows for the item when nothing else gives it a picture}; incrementCounter {target: counter name, value: delta, character?: owner for a per-character counter}; setCounter {target: counter name, value, character?}; nudgeMood {target: character, valenceDelta?, arousalDelta?}; addSentiment {target: character who feels it, sentimentTarget: who it is about (character id or 'player'), sentimentEmotion: e.g. 'trust', strengthDelta}; fireEmotion {target: character, emotion, emotionDelta}; addReflection {target: character, reflectionText, reflectionSalience?}; setGoalStatus {target: character, goalId, goalStatus: 'open'|'met'|'failed'|'abandoned', suppressEmotion?}; setCharacterVariant {target: character, variantId, suppressSeed?}; bookmarkAffectState {target: character (for scope 'character'), bookmarkName, scope?: 'all'|'character'}; playSound {target: sound asset id / preset / URL, value?: volume 0..1}; setVolume {target: 'music' (the background music) or 'all' (every sound), value: percent of the project's own level 0..100 (0 = silent), fadeSeconds?: how long the change takes — fade music out before a quiet scene, back in after}; castRole {target: role id from Characters ▸ Roles (e.g. 'confidant'), character: character id who fills it from now on}. Never incrementCounter/setCounter a counter bound to a feeling (read-only) — move the feeling (addSentiment / nudgeMood / fireEmotion) instead.",
+      "description": "Effect to apply to story state when a choice is taken (or a dialog node / location entry fires). The list of types mirrors the engine (core EFFECT_TYPES; a test keeps them equal). Fields per type: setVariable {target: variable name, value}; addInventory / removeInventory {target: item name, character?: owner, itemImage?: image asset id the inventory HUD shows for the item when nothing else gives it a picture}; incrementCounter {target: counter name, value: delta, character?: owner for a per-character counter}; setCounter {target: counter name, value, character?}; nudgeMood {target: character, valenceDelta?, arousalDelta?}; addSentiment {target: character who feels it, sentimentTarget: who it is about (character id or 'player'), sentimentEmotion: e.g. 'trust', strengthDelta}; fireEmotion {target: character, emotion, emotionDelta}; addReflection {target: character, reflectionText, reflectionSalience?}; setGoalStatus {target: character, goalId, goalStatus: 'open'|'met'|'failed'|'abandoned', suppressEmotion?}; setCharacterVariant {target: character, variantId, suppressSeed?}; bookmarkAffectState {target: character (for scope 'character'), bookmarkName, scope?: 'all'|'character'}; playSound {target: sound asset id / preset / URL, value?: volume 0..1}; setVolume {target: 'music' (the background music) or 'all' (every sound), value: percent of the project's own level 0..100 (0 = silent), fadeSeconds?: how long the change takes — fade music out before a quiet scene, back in after}; castRole {target: role id from Characters ▸ Roles (e.g. 'confidant'), character: character id who fills it from now on}; saveSnapshot {target: a name for the saved state, e.g. 'loopStart'}: keeps the whole story state under that name (saving the same name again replaces it); restoreSnapshot {target: the saved name, parts?: which parts come back, of 'variables' | 'counters' | 'items' | 'characters' (feelings, reflections, goals, variant, character variables) | 'roles' | 'clock' (fictional time) | 'timers' (running timers, with the time they had left) | 'experience' (visited beats and choices, the history conditions and AI beats read); omitted = all, character?: limit the 'characters' part to one character}: brings that state back for time loops, rewinds and paradoxes. It does not move the player (link to where the story continues), variables and character counters marked keepOnRestore keep their current value (what a time traveller still knows), and restoring a name never saved does nothing. Never incrementCounter/setCounter a counter bound to a feeling (read-only) — move the feeling (addSentiment / nudgeMood / fireEmotion) instead.",
       "schema": {
-        "type": "'setVariable' | 'addInventory' | 'removeInventory' | 'incrementCounter' | 'setCounter' | 'nudgeMood' | 'addSentiment' | 'fireEmotion' | 'addReflection' | 'setGoalStatus' | 'setCharacterVariant' | 'bookmarkAffectState' | 'playSound' | 'setVolume' | 'castRole'",
+        "type": "'setVariable' | 'addInventory' | 'removeInventory' | 'incrementCounter' | 'setCounter' | 'nudgeMood' | 'addSentiment' | 'fireEmotion' | 'addReflection' | 'setGoalStatus' | 'setCharacterVariant' | 'bookmarkAffectState' | 'playSound' | 'setVolume' | 'castRole' | 'saveSnapshot' | 'restoreSnapshot'",
         "target": "string",
         "value": "any?",
         "character": "string?",
@@ -150,7 +151,8 @@
         "variantId": "string?",
         "suppressSeed": "boolean?",
         "bookmarkName": "string?",
-        "scope": "'all' | 'character'?"
+        "scope": "'all' | 'character'?",
+        "parts": "('variables' | 'counters' | 'items' | 'characters' | 'roles' | 'clock' | 'timers' | 'experience')[]?"
       }
     },
     "connection": {
@@ -300,9 +302,10 @@
         "beatId"
       ],
       "optional": [
-        "operator"
+        "operator",
+        "memory"
       ],
-      "description": "Branch on whether a named beat has been visited"
+      "description": "Branch on whether a named beat has been visited. memory (optional) matters only after a restoreSnapshot that restored 'experience': 'experienced' (default) = the story remembers the visit; 'actual' = it really happened, remembered or not; 'forgotten' = it happened but a restore took the memory away (deja vu: \"You have never been in this room. Why do you know where the light switch is?\")"
     },
     "fictionalTime": {
       "required": [

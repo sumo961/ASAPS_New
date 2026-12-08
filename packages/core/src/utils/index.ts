@@ -106,6 +106,7 @@ export {
   type NumericScope,
 } from './expression';
 export { offsetMeters, scatterPointsAround } from './geo';
+export { storyCounterNamesUsed } from './storyCounters';
 export {
   buildWalkableQuery,
   fetchWalkableWays,

@@ -38,6 +38,8 @@ export type StoryWarningCode =
   | 'meter-never-changes'             // a counter shown on a HUD that nothing in the story changes
   | 'missing-asset'                   // a beat uses a sound or picture no longer in the project
   | 'temporary-asset-link'            // a sound or picture kept only as a browser's temporary blob: link
+  | 'snapshot-never-saved'            // a restoreSnapshot of a name no beat saves: it does nothing
+  | 'memory-never-differs'            // a "forgotten" / "really happened" visit check in a story nothing makes forget
   | 'role';                           // cast roles: unknown role, non-candidate cast, recast, used before cast, bare AI partner
 
 export interface StoryWarning {
@@ -130,6 +132,10 @@ export function detectStoryWarnings(cfg: DetectConfig): StoryWarning[] {
       beatId: f.beatId, beatName: f.beatName || f.beatId, message: f.message, detail: { problem: f.problem, role: f.role },
     });
   }
+
+  // Snapshots: a restore that can never find its snapshot, and a memory
+  // check in a story where memory and what happened never differ.
+  warnings.push(...detectSnapshotWarnings(story));
 
   // Paths that arrived at a choice with nothing to choose.
   const skipped = new Map<string, Beat>();
@@ -248,6 +254,10 @@ function stateWiring(story: Story) {
   for (const c of story.getCharacters?.() ?? [] as any[]) {
     for (const d of (c as any)?.counters ?? []) if (d?.name) starts.add(key('value', d.name));
     if ((c as any)?.role === 'player') for (const it of (c as any)?.inventory ?? []) if (it?.name) starts.add(key('item', it.name));
+  }
+  // A story counter given a starting value in Story Data.
+  for (const d of ((story as any).getSettings?.()?.counters ?? []) as any[]) {
+    if (d?.name && d.initialValue !== undefined && d.initialValue !== null) starts.add(key('value', d.name));
   }
   return { reads, sets, starts, key };
 }
@@ -790,6 +800,7 @@ function beatMutatesInspectedState(beat: Beat, story: Story): boolean {
   const effects = params.effects;
   if (Array.isArray(effects)) {
     for (const e of effects) {
+      if (e.type === 'saveSnapshot' || e.type === 'restoreSnapshot') continue; // a snapshot's name
       if (e.target) names.add(e.target);
       if (e.counter) names.add(e.counter);
       if (e.variable) names.add(e.variable);
@@ -1086,8 +1097,68 @@ function beatProducesAnyOf(beat: Beat, refs: string[]): boolean {
   return false;
 }
 
+/**
+ * A restoreSnapshot whose name no saveSnapshot uses does nothing in play
+ * (most often a typing slip). And a visited-beat check for "forgotten" or
+ * "really happened" only differs from the plain check once something takes
+ * visits out of memory: a restore of 'experience', or a Restart that clears
+ * the visit record and keeps the history.
+ */
+function detectSnapshotWarnings(story: Story): StoryWarning[] {
+  const out: StoryWarning[] = [];
+  const saved = new Set<string>();
+  const restores: Array<{ beat: Beat; name: string }> = [];
+  const memoryChecks: Array<{ beat: Beat; memory: string }> = [];
+  let forgets = false;
+  for (const beat of story.getAllBeats()) {
+    const params: any = beat.getParameters();
+    const walk = (o: any): void => {
+      if (Array.isArray(o)) { o.forEach(walk); return; }
+      if (!o || typeof o !== 'object') return;
+      if (o.type === 'saveSnapshot' && typeof o.target === 'string' && o.target) saved.add(o.target);
+      if (o.type === 'restoreSnapshot' && typeof o.target === 'string' && o.target) {
+        restores.push({ beat, name: o.target });
+        if (!Array.isArray(o.parts) || o.parts.length === 0 || o.parts.includes('experience')) forgets = true;
+      }
+      if (o.type === 'visitedBeat' && (o.memory === 'forgotten' || o.memory === 'actual')) memoryChecks.push({ beat, memory: o.memory });
+      for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v);
+    };
+    walk([params, (beat as any).connections, (beat as any).requires, (beat as any).affectEffects?.()]);
+    if ((beat.type === 'endScreen' || beat.type === 'aiSummary') && params?.reset === true
+      && params.resetVisitedTracking !== false && params.resetHistory === false) forgets = true;
+  }
+  const named = new Set<string>();
+  for (const { beat, name } of restores) {
+    if (saved.has(name) || named.has(`${beat.id}\u0001${name}`)) continue;
+    named.add(`${beat.id}\u0001${name}`);
+    out.push({
+      code: 'snapshot-never-saved', severity: 'warn', beatId: beat.id, beatName: beat.name || beat.id,
+      message: `"${beat.name || beat.id}" restores the snapshot "${name}", but no beat saves a snapshot with that name, so the restore does nothing.`
+        + (saved.size > 0 ? ` Saved names: ${[...saved].map((n) => `"${n}"`).join(', ')}.` : ''),
+      detail: { snapshot: name, saved: [...saved] },
+    });
+  }
+  if (!forgets) {
+    const told = new Set<string>();
+    for (const { beat, memory } of memoryChecks) {
+      if (told.has(beat.id)) continue;
+      told.add(beat.id);
+      out.push({
+        code: 'memory-never-differs', severity: 'note', beatId: beat.id, beatName: beat.name || beat.id,
+        message: memory === 'forgotten'
+          ? `"${beat.name || beat.id}" checks for a visit that was forgotten, but nothing in the story makes it forget: no Restore Snapshot brings back "experience". The check is never true.`
+          : `"${beat.name || beat.id}" checks whether a visit really happened, remembered or not, but nothing in the story makes it forget, so this is the same as the plain visited check.`,
+        detail: { memory },
+      });
+    }
+  }
+  return out;
+}
+
 function effectTouchesName(e: any, nameSet: Set<string>): boolean {
   if (!e || typeof e !== 'object') return false;
+  // Their target is a snapshot's name, not a variable, counter or item.
+  if (e.type === 'saveSnapshot' || e.type === 'restoreSnapshot') return false;
   const candidates = [e.target, e.counter, e.variable, e.item, e.name];
   return candidates.some(n => n && nameSet.has(n));
 }
@@ -1098,7 +1169,7 @@ function formatConditionSummary(c: any): string {
   if (t === 'inventory') return `${c.checkType === 'notHas' || c.operator === 'not' || c.operator === '!=' ? 'lacks' : 'has'} ${c.item || '?'}`;
   if (t === 'counter') return `${c.variableName || c.variable || '?'} ${c.operator || ''} ${c.value ?? ''}`.trim();
   if (t === 'variable') return `${c.variableName || c.variable || '?'} ${c.operator || ''} ${c.value ?? ''}`.trim();
-  if (t === 'visitedBeat') return `visited ${c.beatId || '?'}`;
+  if (t === 'visitedBeat') return `${c.memory === 'forgotten' ? 'forgot visiting' : c.memory === 'actual' ? 'ever visited' : 'visited'} ${c.beatId || '?'}`;
   return String(t || 'condition');
 }
 
@@ -1127,7 +1198,11 @@ function evaluateCondition(condition: Condition, state: SimulationState): boolea
     }
     case 'visitedBeat': {
       const id = (condition as any).beatId || varName;
-      const visited = state.visitedBeats.has(id);
+      // As StoryContext.checkCondition (see Condition.memory).
+      const memory = (condition as any).memory;
+      const remembered = state.visitedBeats.has(id);
+      const happened = remembered || !!state.forgotten?.has(id);
+      const visited = memory === 'actual' ? happened : memory === 'forgotten' ? happened && !remembered : remembered;
       return operator === '!=' || operator === 'not' ? !visited : visited;
     }
     default:

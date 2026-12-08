@@ -313,6 +313,8 @@ export interface CharacterCounter {
   /** Survives an ending's Restart (End Screen / AI Summary) instead of going
    *  back to `value`. A host restart still starts fresh. */
   keepOnRestart?: boolean;
+  /** Keeps its current value when a restoreSnapshot effect brings back the counters. */
+  keepOnRestore?: boolean;
   min?: number;
   max?: number;
   visible: boolean;

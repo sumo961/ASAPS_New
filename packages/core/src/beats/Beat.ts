@@ -690,7 +690,10 @@ export abstract class Beat {
     const valueOf = (name: string): unknown => {
       const v = context.getVariable(name);
       if (v !== undefined && v !== null) return v;
-      const c = context as { hasCounter?: (n: string) => boolean; getCounter?: (n: string) => number };
+      const c = context as { counterForText?: (n: string) => number | undefined; hasCounter?: (n: string) => boolean; getCounter?: (n: string) => number };
+      // A story counter nothing has changed yet shows its start (0), as a
+      // condition reads it; a name no beat uses stays as written.
+      if (typeof c.counterForText === 'function') return c.counterForText(name);
       if (typeof c.hasCounter === 'function' && c.hasCounter(name) && typeof c.getCounter === 'function') {
         return c.getCounter(name);
       }

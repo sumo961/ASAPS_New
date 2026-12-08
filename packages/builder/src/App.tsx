@@ -56,6 +56,8 @@ import type { Beat, Cluster, ContainerBeatPosition } from '@asaps/core';
 import { getAIValidator } from './services/AIValidator';
 import { useSave, useProject, usePersistence } from './contexts/PersistenceContext';
 import { RolesProvider } from './contexts/RolesContext';
+import { SnapshotNamesContext } from './contexts/SnapshotNamesContext';
+import { snapshotUse } from './utils/snapshotUse';
 import { StoryStartContext, resolveStoryStart } from './contexts/StoryStartContext';
 import { ProjectAssetsProvider } from './contexts/ProjectAssetsContext';
 import { Character } from './types/character';
@@ -5779,6 +5781,18 @@ function App() {
     ));
   }, [globalSettings, applyGlobalSettingsChange]);
 
+  const handleStoryCountersChange = useCallback((counters: NonNullable<GlobalSettings['counters']>) => {
+    const oldSettings = globalSettingsRef.current ?? globalSettings;
+    const newSettings = { ...oldSettings, counters: counters.length ? counters : undefined } as GlobalSettings;
+    applyGlobalSettingsChange(newSettings);
+    getCommandManager().pushWithoutExecute(new UpdateGlobalSettingsCommand(
+      oldSettings, newSettings, globalSettingsMutationsRef.current, 'Change counters',
+    ));
+  }, [globalSettings, applyGlobalSettingsChange]);
+
+  // The snapshot names in use, read when a Save / Restore Snapshot field is shown.
+  const readSnapshotUse = useCallback(() => snapshotUse(beatsRef.current), []);
+
   // Where the story starts, for the flowchart's marker and its
   // "Start the story here" menu item.
   const storyStartBeatId = useMemo(
@@ -6568,6 +6582,7 @@ function App() {
         beats: state.beats as any,
         characters: characters as any,
         variables: (globalSettings as any)?.variables,
+        storyCounters: (globalSettings as any)?.counters,
         roles: (globalSettings as any)?.roles,
         clusters: state.clusters,
       }, { maxChars: 240_000 - structure.length - 100 });
@@ -6856,7 +6871,7 @@ function App() {
       connectBeats: (sourceId, targetId, label) => actions.connectBeats(sourceId, targetId, label),
       defineVariable: (v) => {
         const base = globalSettingsRef.current ?? globalSettings;
-        const next = mergeGeneratedVariables(base, [{ name: v.name, initialValue: v.defaultValue, description: v.description, ...(v.keepOnRestart ? { keepOnRestart: true } : {}) }]);
+        const next = mergeGeneratedVariables(base, [{ name: v.name, initialValue: v.defaultValue, description: v.description, ...(v.keepOnRestart ? { keepOnRestart: true } : {}), ...(v.keepOnRestore ? { keepOnRestore: true } : {}) }]);
         const before = (base as any).variables?.length ?? 0;
         if (!next || ((next as any).variables?.length ?? 0) === before) return false;
         globalSettingsRef.current = next;
@@ -7254,6 +7269,7 @@ function App() {
   return (
     <StoryStartContext.Provider value={storyStart}>
     <RolesProvider roles={(globalSettings as any)?.roles} previewCasting={rolePreviewCasting} onPreviewCastingChange={setRolePreviewCasting}>
+    <SnapshotNamesContext.Provider value={readSnapshotUse}>
     <ProjectAssetsProvider assets={assets} onAssetAdd={handleAssetAdd}>
     <div className="flex flex-col h-screen bg-gray-50">
       <Header
@@ -7689,6 +7705,8 @@ function App() {
               <StoryDataWindow
                 variables={globalSettings.variables || []}
                 onVariablesChange={handleProjectVariablesChange}
+                storyCounters={globalSettings.counters || []}
+                onStoryCountersChange={handleStoryCountersChange}
                 beats={state.beats}
                 characters={characters as any}
                 roles={globalSettings.roles || []}
@@ -8051,6 +8069,7 @@ function App() {
       <VCSToast />
     </div>
     </ProjectAssetsProvider>
+    </SnapshotNamesContext.Provider>
     </RolesProvider>
     </StoryStartContext.Provider>
   );

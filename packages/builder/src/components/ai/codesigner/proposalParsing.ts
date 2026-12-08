@@ -248,7 +248,7 @@ function normalizeProposal(raw: any): ChangeProposal | null {
       const v = raw.defaultValue ?? raw.initialValue ?? raw.value;
       const defaultValue = typeof v === 'number' || typeof v === 'boolean' ? v : typeof v === 'string' ? v : '';
       if (name === 'playthrough') return reject(raw.kind, '"playthrough" is built in (the run count) — use it directly, don\'t declare it');
-      return { kind: 'defineVariable', name, defaultValue, description: typeof raw.description === 'string' ? raw.description : undefined, ...(raw.keepOnRestart === true ? { keepOnRestart: true } : {}), note: typeof raw.note === 'string' ? raw.note : undefined };
+      return { kind: 'defineVariable', name, defaultValue, description: typeof raw.description === 'string' ? raw.description : undefined, ...(raw.keepOnRestart === true ? { keepOnRestart: true } : {}), ...(raw.keepOnRestore === true ? { keepOnRestore: true } : {}), note: typeof raw.note === 'string' ? raw.note : undefined };
     }
     case 'defineRole': {
       const id = typeof raw.id === 'string' ? raw.id.trim().replace(/^@/, '') : '';
@@ -403,7 +403,7 @@ export function describeProposal(p: ChangeProposal): string {
         ? `When leaving ${p.beatId}${p.targetId ? ` for ${p.targetId}` : ''}: ${p.effects.map((e) => describeEffect(e)).join('; ')}`
         : `Remove effects from ${p.beatId}'s link`;
     case 'defineVariable':
-      return `Declare story variable ${p.name} = ${JSON.stringify(p.defaultValue)}${p.keepOnRestart ? ' (kept across restarts)' : ''}`;
+      return `Declare story variable ${p.name} = ${JSON.stringify(p.defaultValue)}${p.keepOnRestart ? ' (kept across restarts)' : ''}${p.keepOnRestore ? ' (kept when a snapshot is restored)' : ''}`;
     case 'defineRole':
       return `Role @${p.id}${p.name ? ` "${p.name}"` : ''}: played by ${p.candidates.join(' / ')}${p.selection === 'random' ? ' (drawn at random)' : p.selection === 'fixed' ? ' (always the default)' : ''}`;
     case 'editChoiceText':

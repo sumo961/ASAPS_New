@@ -7,6 +7,7 @@
  * fallbackTarget (or just logs a warning if none is set).
  */
 
+import { VisitedMemorySelect } from './VisitedMemorySelect';
 import { BeatPicker } from '../components/common/BeatPicker';
 import { RoleHolderConditionFields } from './RoleHolderConditionFields';
 import React from 'react';
@@ -473,13 +474,20 @@ export const RequirementsEditor: React.FC<RequirementsEditorProps> = ({
             )}
 
             {t === 'visitedBeat' && (
-              <BeatPicker
-                value={(cond as any).beatId || ''}
-                onChange={(targetId) => updateCondition(idx, { beatId: targetId } as any)}
-                beats={allBeats}
-                emptyLabel="Select beat…"
-                className="w-full px-2 py-1 border border-gray-300 rounded text-xs"
-              />
+              <>
+                <BeatPicker
+                  value={(cond as any).beatId || ''}
+                  onChange={(targetId) => updateCondition(idx, { beatId: targetId } as any)}
+                  beats={allBeats}
+                  emptyLabel="Select beat…"
+                  className="w-full px-2 py-1 border border-gray-300 rounded text-xs"
+                />
+                <VisitedMemorySelect
+                  value={(cond as any).memory}
+                  beats={allBeats}
+                  onChange={(memory) => updateCondition(idx, { memory } as any)}
+                />
+              </>
             )}
 
             {t === 'roleHolder' && (

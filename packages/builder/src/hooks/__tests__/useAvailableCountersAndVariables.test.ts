@@ -77,7 +77,7 @@ describe('useAvailableCountersAndVariables (combined)', () => {
 
     expect(result.current.allNumericOptions).toEqual([
       { name: 'trust', label: 'Eve: Trust', type: 'counter' },
-      { name: 'score', label: 'score (pts)', type: 'variable' },
+      { name: 'score', label: 'score', description: 'pts', type: 'variable' },
     ]);
     expect(result.current.allStringOptions).toEqual([{ name: 'playerName', label: 'playerName', type: 'variable' }]);
   });

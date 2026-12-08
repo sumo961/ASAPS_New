@@ -338,4 +338,19 @@ describe('roles a generated story forgot to declare', () => {
     const reported = (deps.reportImportValidation as any).mock.calls[0][1];
     expect(reported.some((f: any) => f.role === 'player')).toBe(false);
   });
+
+  it('takes the starts and marks of story counters, and never inherits the open project\'s marks (2026-12-08)', async () => {
+    const withOld = makeDeps();
+    (withOld as any).getGlobalSettings = () => ({ counters: [{ name: 'old', keepOnRestore: true }] });
+    await applyGeneratedStory(story(), withOld, { fallbackTitle: 'x' });
+    expect(withOld.settings()?.counters).toBeUndefined();
+
+    const deps = makeDeps();
+    await applyGeneratedStory({ ...story(), storyCounters: [
+      { name: 'loops', keepOnRestore: true }, { name: ' loops ', initialValue: 9 }, { name: 'lives', initialValue: 5 },
+      { name: 'plain' }, { name: 'bad', initialValue: 'many' }, 7, { name: '' },
+    ] } as any, deps, { fallbackTitle: 'x' });
+    expect(deps.settings().counters).toEqual([{ name: 'loops', keepOnRestore: true }, { name: 'lives', initialValue: 5 }]);
+  });
+
 });

@@ -182,4 +182,16 @@ describe('digest reports enough to preserve a counter', () => {
     expect(digest).toContain('    look: {"stageColor":"#000","textBox":{"framePicture":"off"}}; textBoxBorder: hide');
     expect(digest.match(/look:/g)).toHaveLength(1);
   });
+
+  it('notes a story counter\'s start and snapshot mark, and a variable kept on restore (2026-12-08)', () => {
+    const digest = buildStoryDigest({
+      beats: [{ id: 'a', name: 'A', type: 'infoText', parameters: { text: 'x' }, connections: [{ targetId: 'a', effects: [{ type: 'incrementCounter', target: 'score', value: 1 }] }] }] as any,
+      variables: [{ name: 'code', keepOnRestore: true }],
+      storyCounters: [{ name: 'lives', initialValue: 5 }, { name: 'score', keepOnRestore: true }],
+    });
+    expect(digest).toContain('lives (starts at 5)');
+    expect(digest).toContain('score (kept when a snapshot is restored)');
+    expect(digest).toContain('code (kept when a snapshot is restored)');
+  });
+
 });

@@ -92,6 +92,22 @@
    "beats": 12,
    "characters": 0,
    "requiresAI": false
+  },
+  {
+   "id": "noon-bell",
+   "file": "noon-bell.asapst",
+   "title": "The Noon Bell — a time loop",
+   "description": "A lighthouse morning that starts over every time the noon bell rings. The matches come back; what you have read stays with you.",
+   "whatItShows": "How to build a time loop with snapshots. The title's link saves the morning and the noon bell restores it. The matchbox starts at 3 and is full again every morning; the count of mornings and what the player has read are marked to survive. A line of déjà vu appears only when the player visited the cellar on a morning the story has rewound.",
+   "tags": [
+    "snapshots",
+    "time loop",
+    "counters",
+    "cinematic look"
+   ],
+   "beats": 14,
+   "characters": 0,
+   "requiresAI": false
   }
  ]
 }

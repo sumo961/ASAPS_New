@@ -634,7 +634,7 @@ If the author's brief clearly calls for a location-based or AR experience, say s
   - **inventory (quantity)**: { type: "inventory", item: "itemName", character: "player", checkType: "quantity", quantityOperator: ">=", quantityValue: 3 }
     Note: Use quantityValue with a number OR a variable name prefixed with $ (e.g., "$requiredAmount")
   - **timer**: { type: "timer", timer: "timerName", operator: ">", value: 0 }
-  - **visitedBeat**: { type: "visitedBeat", beatId: "beat_id" } - Check if player has visited a specific beat
+  - **visitedBeat**: { type: "visitedBeat", beatId: "beat_id" } - Check if player has visited a specific beat (in a story that restores snapshots, optional "memory": "forgotten" | "actual" — see Snapshots)
   - **counterCompare**: { type: "counterCompare", counter1: "strength", counter2: "threshold", operator: ">=" }
     Compare two counters against each other. Useful for: skill checks, relationship comparisons, dynamic difficulty
   - **fictionalTime**: { type: "fictionalTime", operator: ">", compareTime: { year: 1969, month: 1, day: 1, hour: 0, minute: 0 } }
@@ -974,6 +974,25 @@ Any effect host (choice, dialog node, movement option, GPS/indoor location entry
 - { "type": "playSound", "target": "<asset id | preset id | URL>" }
 - Use it for a door closing on a choice, an alarm when a threshold is crossed, a sting on a bad ending. One per choice at most; silence is a legitimate default and constant sound is fatiguing.
 - **setVolume** changes the background music: { "type": "setVolume", "target": "music", "value": 20, "fadeSeconds": 3 } — value is a percent of the project's music level (0 = silent, 100 = normal), fadeSeconds how long it takes. Fade the music down before a quiet or tense scene and back to 100 after it; "target": "all" changes every sound.
+
+### Story Counters: Starting Values
+
+A story counter (a counter that belongs to no character: a score, the days passed) needs no declaration. It starts at 0, a condition reads 0, and \${name} in text shows 0 until an effect changes it. When one should start somewhere else, list it in the top-level "storyCounters" instead of adding a Set Counter beat at the start:
+- "storyCounters": [ { "name": "lives", "initialValue": 3 }, { "name": "loops", "keepOnRestore": true } ]
+- "initialValue" is where the counter starts, also after an ending's reset. "keepOnRestore" is for snapshot stories (below). A counter that starts at 0 and has no mark needs no entry.
+- Counters the player should watch as a meter belong on a character ("counters" on the character, with "value" as the start), not here.
+
+### Snapshots: Time Loops, Rewinds, Amnesia
+
+Two effects, on any effect host, save the story's state and bring it back. Use them ONLY when the premise is a time loop, a rewind, a memory wipe or a "what if" that is taken back; an ordinary story needs neither.
+- { "type": "saveSnapshot", "target": "loopStart" } keeps the WHOLE state under a name: variables, counters, items, the characters' feelings and variants, roles, the story clock, running timers, and what the story remembers (visited beats and choices). Saving the same name again replaces it.
+- { "type": "restoreSnapshot", "target": "loopStart" } brings all of it back. Add "parts" to bring back only some: any of "variables", "counters", "items", "characters", "roles", "clock", "timers", "experience". Example, an amnesia scene that takes the memories and leaves the pockets: { "type": "restoreSnapshot", "target": "beforeTheParty", "parts": ["experience", "characters"] }. With "characters" among the parts, "character": "char_mara" limits the feelings and variant to that one character (everyone else stays as they are): a personality that snaps back while the world goes on.
+- Neither effect MOVES the player. Put the restore on the link or choice that leads back to the top of the loop: { "targetId": "beat_wake", "effects": [ ..., { "type": "restoreSnapshot", "target": "loopStart" } ] }. Save BEFORE anything the loop should undo, e.g. on the link into the loop's first beat.
+- Effects run in order. Whatever must survive the rewind is either marked, or set after the restore in the same effects list.
+- What survives a restore: a variable declared with "keepOnRestore": true (in "variables"), a character counter with "keepOnRestore": true, and a story counter listed in the top-level "storyCounters" with "keepOnRestore": true ({ "name": "loops", "keepOnRestore": true }). This is how the loop moves on: count the loops in a kept counter, remember the door code in a kept variable, and gate the way out on them. Without something kept, every lap is identical and the loop can never end. \${playthrough} is never rewound.
+- Déjà vu: a restore of "experience" takes visits out of the story's memory, but they happened. A visitedBeat condition can ask which record counts: "memory": "forgotten" is true for a beat that was visited and then forgotten, "memory": "actual" for visited at all, remembered or not; without "memory" it is what the story remembers. Example: { "type": "visitedBeat", "beatId": "beat_corridor", "memory": "forgotten" } on a conditionBeat that leads to "You have walked this corridor before."
+- A countdown inside a loop: start the timer with a Set Timer beat inside the loop and save the snapshot after it starts; the restore puts the timer back to the time it had left. A timer started after the save is stopped by the restore.
+- A restore of a name nothing saved does nothing. Spell the names alike.
 
 ## Character & Speaker System
 
