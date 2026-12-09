@@ -53,11 +53,11 @@ And this is a story made with it, exported as a web page. **[Play it yourself](h
 - **Desktop apps** for macOS, Windows and Linux (beta) that update themselves.
 - **Work together** with Git built in: commit, push, pull, merge two versions of a story.
 
-## 🆕 Latest release: v0.9.169, the time loop release
+## 🆕 Latest release: v0.9.170, generated time loops
 
 ASAPS is in **beta**: the core works, and new releases arrive often.
 
-v0.9.169 lets a story take things back. A new pair of effects, **Save Snapshot** and **Restore Snapshot**, keeps the state of the story under a name and brings it back later, all of it or only the parts you choose: the day starts over, a character wakes with no memory of last night, a "what if" turns out to be a daydream. Variables and counters can be marked to keep their value through a restore, so a story can count its laps or let the player hold on to what they learned. The story also keeps two records, what it remembers and what really happened, and a condition can ask for something the player did on a day that has since been rewound. The debug tools follow all of this. Story counters can now be given a starting value under Story Data (**Starts at**), and a counter that nothing has changed yet shows its starting value in text instead of the raw `${name}`; stories that relied on seeing the raw placeholder will now show 0. Timer conditions, which never matched, work, and a saved game resumes a countdown where it was. A new template, **The Noon Bell**, is a small time loop you can open and take apart.
+v0.9.170 is a small follow-up for time-loop stories made with AI. When a generated story rewinds its clock, the review shown after import no longer claims that the text and the clock disagree ("says it is 3:00, but the story clock can show 4:00"): it now knows that restoring a snapshot puts the clock back. A generated beat that sets the story clock arrives as it was written, including one that turns the clock back, and is no longer reported as missing a name. A generated beat keeps its own clock text (a HUD that reads "04:00" on the beat where the hour strikes). And the generator now builds loops the player needs: the way out cannot be reached on the first pass.
 
 Earlier releases:
 - **[VERSION_HISTORY.md](VERSION_HISTORY.md)**: a summary of every release

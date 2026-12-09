@@ -1,9 +1,9 @@
 # ASAPS Modern - Progress Log
 
-## Unreleased (since v0.9.169, 2026-12-09)
+## 2026-12-09: Generated time loops (v0.9.170)
 
 ### Overview
-After the release: two User Guide pictures retaken, a real AI generation run of a snapshot story, and the Unity note taken out of the repository.
+A small follow-up to the time loop release, from two real AI generation runs of a snapshot story. The import review no longer raises false clock alarms on a story that rewinds its clock, a generated beat that sets the story clock is imported as it was written (and no longer reported as missing a name), a generated beat keeps its own clock text, and the generator is told to make a loop the player actually needs. Also two User Guide pictures retaken, and the Unity note taken out of the repository.
 
 ### User Guide: two pictures retaken (author's request, 2026-12-09)
 - `26-condition-type-dropdown-affect.png`: was a v0.9.42 window without Visited Beat or the XR group. Now the Properties panel of The Last Ferry's Condition Check with the Condition Type list opened out (the list is shown inline: a browser's own drop-down cannot be captured). Caption updated.
@@ -24,10 +24,12 @@ The release had only tested the AI guidance and the import path. One "Build from
 - **Clock check and restores** (found in the same story's review banner). "This story imported with warnings" listed three mismatches such as *"03:00 Hub" says it is 3:00, but the story clock can show 4:00 there*. The check (`utils/clockProseFindings.ts`) followed the clock along every link and did not know that a Restore Snapshot puts it back, so every time loop with a visible clock drew false alarms. It now notes the clock times a snapshot is saved with and continues from those after a restore that includes the clock (no parts, or `clock` among them); a restore without the clock, or of a name nothing saves, leaves the time running as the engine does. A debug-tool gap of the snapshot release.
 
 - **The schema says a clock beat needs no name** (second run). The re-run reported `Required parameter 'name' is missing` for both clock beats: the schema marks Set Variable's `name` and `value` required, and two validators read that (`AIValidator`, core `normalize/validateBeat`). Both parameters now carry `"requiredUnless": { "field": "type", "value": "fictionalTime" }` in `core-beats.json`, both validators honour it, and the builder's schema API passes it through.
-- **A generated beat's own clock text was dropped.** The second story wrote `timeDisplayMode: "manual"` and `timeDisplayText: "04:00"` beside the beat's parameters (where a beat saves them); the import took only `look` and `textBoxBorder` from there, so the HUD showed the running clock (03:45) on the beat where four strikes. `applyGeneratedStory` now adopts every setting all beats have from beside the parameters. Covered by a unit test, not re-imported in the app.
+- **A generated beat's own clock text was dropped.** The second story wrote `timeDisplayMode: "manual"` and `timeDisplayText: "04:00"` beside the beat's parameters (where a beat saves them); the import took only `look` and `textBoxBorder` from there, so the HUD showed the running clock (03:45) on the beat where four strikes. `applyGeneratedStory` now adopts every setting all beats have from beside the parameters. Re-imported in the app before the release (the saved story through the story-injection path, in a throwaway browser context): no import warnings, the HUD reads 04:00 where four strikes and 04:01 on the ending, played to the end in an exported copy. (The copy carried the first import's findings in `generationIssues`; those were removed for the check.)
 
 ### Second generation run, on Opus 5.5 (author's request, 2026-12-09)
 The dev profile's Claude model was `claude-opus-4-8` (a stored setting; changed to `claude-opus-5-5` for this run and left there). Same prompt as the first run, with the new guidance: "Four O'Clock, Again", 17 beats, 5.4 minutes. The loop is now necessary: which patient is in danger is learned only by letting the hour fail (`knowsPatient` is set after the restore on the link back), and both the doctor's order and the last choice need it. Every action costs 15 minutes of the story clock, checked against 04:00. Played in an exported copy (AI off): the first hour offers no way to win, the second ends the story ("You lived this hour 2 times"), the déjà vu beat fires in the second hour, the clock and the pager meter go back at the restore. No clock-check false alarms.
+
+**Release checks:** a generated story played end to end twice (first import and re-import); suites and CI green. No device sweep and no scaled-window export: nothing in the renderer, the HUDs or the exporter changed. No User Guide audit: nothing a user sees in the builder's screens changed; the version line is bumped.
 
 **Tests:** `packages/builder/src/services/__tests__/clockBeatImport.test.ts` (5), 3 added to `clockProseFindings.test.ts`, 1 to `applyGeneratedStory.test.ts`, 2 to core `tests/normalize/validateBeat.test.ts`. Core 3342, builder 3475, MCP 29.
 

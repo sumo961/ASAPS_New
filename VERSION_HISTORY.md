@@ -5,13 +5,15 @@ for detailed release notes (including file-level changes and the *why* behind
 decisions) see [`Progress.md`](Progress.md). For the latest published build,
 visit the [GitHub Releases page](https://github.com/sumo961/ASAPS_New/releases).
 
-Current release: **v0.9.169**. This is a **beta**: core functionality works,
+Current release: **v0.9.170**. This is a **beta**: core functionality works,
 and new releases arrive often. The release summaries below cover v0.9.88
 onward, newest first. Below them are an archived feature table and deep-dives
 for the releases up to v0.9.89. Detailed notes for every release are in
 [`Progress.md`](Progress.md).
 
 ## Release Summaries
+
+**v0.9.169 was the time loop release**: it lets a story take things back. A new pair of effects, **Save Snapshot** and **Restore Snapshot**, keeps the state of the story under a name and brings it back later, all of it or only the parts you choose: the day starts over, a character wakes with no memory of last night, a "what if" turns out to be a daydream. Variables and counters can be marked to keep their value through a restore, so a story can count its laps or let the player hold on to what they learned. The story also keeps two records, what it remembers and what really happened, and a condition can ask for something the player did on a day that has since been rewound. The debug tools follow all of this. Story counters can now be given a starting value under Story Data (**Starts at**), and a counter that nothing has changed yet shows its starting value in text instead of the raw `${name}`; stories that relied on seeing the raw placeholder will now show 0. Timer conditions, which never matched, work, and a saved game resumes a countdown where it was. A new template, **The Noon Bell**, is a small time loop you can open and take apart.
 
 **v0.9.168 was the natural conversation release**: it made AI conversations sound like talk and end when they should. The character's replies are now short by default, one to three sentences and one question at a time, where an AI left to itself often answered in several paragraphs. A new **Reply Length** setting on AI Conversation and AI Dialog Tree lets you choose Short, Medium or No limit; conversations you made earlier use Short too. A conversation whose directions build on each other through variables ("the order is complete", then "the order is confirmed") could keep going without ever reaching its exit; that is fixed. A direction's variable guard can now be turned around with **Is NOT**, for a direction that should apply only until something has happened. And a direction that ends the conversation waits for the player's next message when it has only just been unlocked, so the character gets to ask "did I get that right?" before the story moves on.
 

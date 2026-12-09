@@ -2,7 +2,7 @@
 
 **Your Complete Guide to Building Interactive Narrative Systems**
 
-*Last revised against v0.9.169*
+*Last revised against v0.9.170*
 
 ---
 
