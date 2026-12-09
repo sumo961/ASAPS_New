@@ -1,5 +1,25 @@
 # ASAPS Modern - Progress Log
 
+## Unreleased (since v0.9.170, 2026-12-10)
+
+### Overview
+Dependency updates for the Dependabot alerts filed since v0.9.154.
+
+### Security: the safe dependency updates (author's request, 2026-12-10)
+GitHub listed 40 open alerts (2 critical, 23 high, 14 moderate, 1 low), all filed between October and 8 December. None is reachable in an installed app as these packages are used (build tools, tests, an MCP transport we do not use, and a localhost-only socket). Updated within the allowed version ranges:
+- `cross-spawn` 7.0.6 → 7.1.2 (root and MCP server): both criticals and four highs (Windows command injection).
+- `ws` 8.21.0 → 8.23.2: the one alert in shipped code (memory exhaustion through pong replies on the local API socket).
+- `hono` 4.13.14 → 4.13.24 and `@hono/node-server` 2.1.5 → 2.1.11 (inside the MCP SDK).
+- `vitest`, `@vitest/ui`, `@vitest/mocker` 4.1.11 → 4.1.12; `qs` override raised to `^6.16.1` (6.16.2 installed).
+
+**Left open:** `tar` (18 high, 1 moderate), `glob` and `minimatch` (4 moderate). Their fixes are major versions that electron-builder's and the Capacitor CLI's dependencies do not accept, so they need forced overrides and a full packaging run; build-time only.
+
+**Checked:** full build; core 3342, renderer 860, builder 3475, MCP 29; lint without errors.
+
+**Files modified:** `package.json`, `package-lock.json`, `mcp-server-desktop/package.json`, `mcp-server-desktop/package-lock.json`, `packages/*/package.json` (vitest), `packages/builder/public/player-web.js` (rebuilt)
+
+---
+
 ## 2026-12-09: Generated time loops (v0.9.170)
 
 ### Overview
