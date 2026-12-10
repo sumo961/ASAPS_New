@@ -11,8 +11,9 @@ GitHub listed 40 open alerts (2 critical, 23 high, 14 moderate, 1 low), all file
 - `ws` 8.21.0 → 8.23.2: the one alert in shipped code (memory exhaustion through pong replies on the local API socket).
 - `hono` 4.13.14 → 4.13.24 and `@hono/node-server` 2.1.5 → 2.1.11 (inside the MCP SDK).
 - `vitest`, `@vitest/ui`, `@vitest/mocker` 4.1.11 → 4.1.12; `qs` override raised to `^6.16.1` (6.16.2 installed).
+- `tar` 7.5.22 → 7.5.24 (second pass, same day): the one `tar` alert with a fix inside 7.x. The first `npm update` had left it behind.
 
-**Left open:** `tar` (18 high, 1 moderate), `glob` and `minimatch` (4 moderate). Their fixes are major versions that electron-builder's and the Capacitor CLI's dependencies do not accept, so they need forced overrides and a full packaging run; build-time only.
+**Left open:** `tar` (the alerts fixed only in 8.x), `glob` and `minimatch` (4 moderate). Their fixes are major versions that electron-builder's and the Capacitor CLI's dependencies do not accept, so they need forced overrides and a full packaging run; build-time only. Author's decision (2026-12-10): wait with `tar` 8, which first appeared on 28 November and is still changing almost daily, as users are not affected.
 
 **Checked:** full build; core 3342, renderer 860, builder 3475, MCP 29; lint without errors.
 
