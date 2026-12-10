@@ -53,11 +53,11 @@ And this is a story made with it, exported as a web page. **[Play it yourself](h
 - **Desktop apps** for macOS, Windows and Linux (beta) that update themselves.
 - **Work together** with Git built in: commit, push, pull, merge two versions of a story.
 
-## 🆕 Latest release: v0.9.170, generated time loops
+## 🆕 Latest release: v0.9.171, security updates
 
 ASAPS is in **beta**: the core works, and new releases arrive often.
 
-v0.9.170 is a small follow-up for time-loop stories made with AI. When a generated story rewinds its clock, the review shown after import no longer claims that the text and the clock disagree ("says it is 3:00, but the story clock can show 4:00"): it now knows that restoring a snapshot puts the clock back. A generated beat that sets the story clock arrives as it was written, including one that turns the clock back, and is no longer reported as missing a name. A generated beat keeps its own clock text (a HUD that reads "04:00" on the beat where the hour strikes). And the generator now builds loops the player needs: the way out cannot be reached on the first pass.
+v0.9.171 is a maintenance release: nothing looks or works differently. It brings the third-party packages ASAPS is built with up to date where security fixes had been published. One of them is part of the desktop app itself (the component behind the local connection that AI assistants such as Claude Desktop use to talk to ASAPS); the others are tools used to build and test ASAPS.
 
 Earlier releases:
 - **[VERSION_HISTORY.md](VERSION_HISTORY.md)**: a summary of every release

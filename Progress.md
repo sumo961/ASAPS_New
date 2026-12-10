@@ -1,9 +1,9 @@
 # ASAPS Modern - Progress Log
 
-## Unreleased (since v0.9.170, 2026-12-10)
+## 2026-12-10: Security updates (v0.9.171)
 
 ### Overview
-Dependency updates for the Dependabot alerts filed since v0.9.154.
+A maintenance release with no change to how ASAPS looks or behaves. It updates the third-party packages GitHub had raised security alerts for since v0.9.154, where a fix was available without a major version jump. One of them, `ws`, is part of the installed desktop app; the others are build and test tools. 40 alerts went down to 22; the rest wait for `tar` 8 and other major versions to settle (build tools only).
 
 ### Security: the safe dependency updates (author's request, 2026-12-10)
 GitHub listed 40 open alerts (2 critical, 23 high, 14 moderate, 1 low), all filed between October and 8 December. None is reachable in an installed app as these packages are used (build tools, tests, an MCP transport we do not use, and a localhost-only socket). Updated within the allowed version ranges:
